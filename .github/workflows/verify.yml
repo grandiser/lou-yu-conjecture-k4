@@ -15,6 +15,8 @@ jobs:
       - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
         with:
           build-args: LouYuK4
+          # A restored cache keeps compiled files of deleted modules, which leanchecker then rejects.
+          use-github-cache: false
           leanchecker: true
           leanchecker-args: LouYuK4
           axiom-audit: true

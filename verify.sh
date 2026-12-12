@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ "${1:-}" != "--skip-build" ]]; then
+  rm -rf .lake/build  # compiled files of deleted modules would make leanchecker fail
   lake build LouYuK4
 fi
 
