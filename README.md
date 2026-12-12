@@ -26,7 +26,7 @@ In Lean, `IsKExtendable` does not include connectedness or the bound `2k + 2`. T
 
 The conjecture was known for `k = 2` and `k = 3` (Gan and Huang, 2026). For `k = 4`, published results cover graphs on at most 14 vertices and part of the case of 16 vertices. The rest of that case is new here. The paper gives the references.
 
-The first version of this repository is from 25 November 2026 and used a longer proof. On 30 November 2026, A. Wadhawan announced a computer-assisted proof for `k ≤ 6` in [another repository](https://github.com/SoulSniper-V2/lou-yu-conjecture-k-le-6).
+The first version of this repository is from 25 November 2026 and used a longer proof.
 
 ## Reading the proof
 
