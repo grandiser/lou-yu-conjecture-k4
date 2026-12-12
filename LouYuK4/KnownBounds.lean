@@ -1,17 +1,15 @@
 import Mathlib.Combinatorics.Hall.Finite
-import LouYuK4.SmallOrders
+import LouYuK4.Basic
 
 /-!
-# Lower Bound (Plummer 1980) and Bipartite Minimality
+# Known results used by the main theorem
 
-We prove:
-1. `isKExtendable_even_card_and_ge`: Every `k`-extendable graph has even order `≥ 2k`.
-2. `nu_ne_eight_of_connected_min_four`: No connected minimally 4-extendable graph has 8 vertices.
-3. `nu_eq_10_ge_six_eq_nine`: At `ν = 10`, any 4-extendable graph with `δ ≥ 6` is `K₁₀` (`δ = 9`).
-4. `isKExtendable_pred` and `plummer_min_degree` (Plummer 1980): Every connected `k`-extendable
-   graph on `ν ≥ 2k + 2` vertices is `(k + 1)`-connected, hence `∀ v, k + 1 ≤ G.degree v`.
-5. `bipartite_min_4ext_deg_five`: Every connected bipartite minimally 4-extendable graph on
-   `ν ≤ 16` vertices has `∃ v, G.degree v = 5`.
+Nothing in this file is new. It formalizes two published facts.
+
+* `plummer_min_degree` (Plummer 1980): a connected `k`-extendable graph on at least `2k + 2`
+  vertices has all degrees at least `k + 1`.
+* `bipartite_min_4ext_deg_five` (the case `k = 4`, at most 16 vertices, of a theorem of Lou 1999):
+  a connected bipartite minimally 4-extendable graph has a vertex of degree 5.
 -/
 
 open SimpleGraph Finset
@@ -130,35 +128,6 @@ lemma nu_ne_eight_of_connected_min_four {G : SimpleGraph V}
   rw [hMcard, Set.ncard_eq_toFinset_card'] at hMv
   have hMuniv : M.verts.toFinset = Finset.univ := Finset.eq_univ_of_card _ (by omega)
   refine ⟨M, le_rfl, hM, fun v => Set.mem_toFinset.mp (hMuniv ▸ Finset.mem_univ v)⟩
-
-/-- At `ν = 10`, any 4-extendable graph with `δ(G) ≥ 6` is `K₁₀` (`∀ v, G.degree v = 9`). -/
-theorem nu_eq_10_ge_six_eq_nine {G : SimpleGraph V} [DecidableRel G.Adj]
-    (hcard : Fintype.card V = 10) (hext : IsKExtendable G 4)
-    (hmin6 : ∀ v : V, 6 ≤ G.degree v) :
-    ∀ v : V, G.degree v = 9 := by
-  classical
-  have hdegC : ∀ v : V, Gᶜ.degree v ≤ 3 := fun v => by
-    have h1 := degree_add_compl_degree G v
-    have h2 := hmin6 v
-    omega
-  have hall_adj : ∀ u v : V, u ≠ v → G.Adj u v := by
-    intro u v huv
-    by_contra hna
-    let S : Finset V := ({u, v} : Finset V)ᶜ
-    have hS8 : S.card = 8 := by rw [Finset.card_compl, Finset.card_pair huv, hcard]
-    have hSPM : HasPM (G.induce (S : Set V)) := hasPM_induce_eight_of_compl_le_three hdegC hS8
-    have hScPM : HasPM (G.induce ((Sᶜ : Finset V) : Set V)) :=
-      (isKExtendable_iff_compl_pm.mp hext).2 S hS8 hSPM
-    have hSceq : Sᶜ = ({u, v} : Finset V) := compl_compl _
-    rw [hSceq] at hScPM
-    exact not_hasPM_pair_of_not_adj hna hScPM
-  intro v
-  have hN : G.neighborFinset v = Finset.univ.erase v := by
-    ext w
-    simp only [SimpleGraph.mem_neighborFinset, Finset.mem_erase, Finset.mem_univ, and_true]
-    exact ⟨fun h => h.ne.symm, fun h => hall_adj v w h.symm⟩
-  rw [← SimpleGraph.card_neighborFinset_eq_degree, hN, Finset.card_erase_of_mem (Finset.mem_univ v),
-    Finset.card_univ, hcard]
 
 /-- **Plummer (1980), Theorem 2.2**: Every `(k + 1)`-extendable graph on `ν ≥ 2(k + 1) + 2`
 vertices is `k`-extendable. -/

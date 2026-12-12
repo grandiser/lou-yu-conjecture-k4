@@ -1,8 +1,9 @@
 import LouYuK4.Defs
-import LouYuK4.SmallTutte
-import LouYuK4.SmallOrders
-import LouYuK4.Order16Closure
-import LouYuK4.Order16Count
-import LouYuK4.LowerAndBipartite
-import LouYuK4.Constructions
+import LouYuK4.Basic
+import LouYuK4.Tutte
+import LouYuK4.Codegree
+import LouYuK4.CriticalPair
+import LouYuK4.UpperBound
+import LouYuK4.KnownBounds
+import LouYuK4.Examples
 import LouYuK4.Main

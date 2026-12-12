@@ -1,13 +1,11 @@
-import LouYuK4.LowerAndBipartite
+import LouYuK4.KnownBounds
 
 /-!
-# Explicit Attainability Witnesses for `{5, 8, 9}`
+# Examples with minimum degree 5, 8 and 9
 
-We prove that all three values in `{k + 1, 2k, 2k + 1} = {5, 8, 9}` are realized by connected
-minimally 4-extendable graphs of order `ν ≤ 16`:
-1. `witness_delta_5`: `K_{5,5}` on `Fin 10` (`δ = 5`),
-2. `witness_delta_8`: `G_4 = (K_8 ⊔ K_8) + M_8` on `Fin 16` (`δ = 8`),
-3. `witness_delta_9`: `K_{10}` on `Fin 10` (`δ = 9`).
+* `witness_delta_5`: `K₅,₅`.
+* `witness_delta_8`: two copies of `K₈` joined by a perfect matching.
+* `witness_delta_9`: `K₁₀`.
 -/
 
 open SimpleGraph Finset

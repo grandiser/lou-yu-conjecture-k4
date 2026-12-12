@@ -7,7 +7,7 @@ authors:
     given-names: Imad
 repository-code: "https://github.com/grandiser/lou-yu-conjecture-k4"
 license: Apache-2.0
-date-released: "2026-11-25"
+date-released: "2026-12-11"
 keywords:
   - graph-theory
   - matching-extension

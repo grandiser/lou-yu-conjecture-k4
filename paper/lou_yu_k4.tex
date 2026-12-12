@@ -2,613 +2,230 @@
 
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
-\usepackage{array}
-\usepackage{booktabs}
 \usepackage{enumitem}
 \usepackage{microtype}
+\usepackage{tikz}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 
-\newtheorem{theorem}{Theorem}[section]
-\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
-\newtheorem{corollary}[theorem]{Corollary}
 \newtheorem{conjecture}[theorem]{Conjecture}
-
+\theoremstyle{definition}
+\newtheorem*{definition}{Definition}
 \theoremstyle{remark}
-\newtheorem{remark}[theorem]{Remark}
-
-\newcommand{\dmin}{\delta}
-\newcommand{\dmax}{\Delta}
-\newcommand{\ov}[1]{\overline{#1}}
-\newcommand{\Bbad}{\mathcal{B}_8}
+\newtheorem*{remark}{Remark}
 
 \title{The minimum degree of minimally $4$-extendable graphs}
-
-\author{Imad Baida\thanks{Universit\'e de Montr\'eal and Mila -- Quebec AI Institute, Montr\'eal, QC, Canada. E-mail: \texttt{imad.baida@mila.quebec}.}}
-
+\author{Imad Baida\\[2pt]
+\normalsize Universit\'e de Montr\'eal and Mila -- Quebec AI Institute\\
+\normalsize\texttt{imad.baida@mila.quebec}}
 \date{December 2026}
 
 \begin{document}
-
 \maketitle
 
 \begin{abstract}
-A graph $G$ is $k$-extendable if it has a matching of size $k$ and every matching of size $k$ extends to a perfect matching, and it is minimally $k$-extendable if it is $k$-extendable but deleting any edge destroys $k$-extendability. Lou and Yu (2004) conjectured that every connected minimally $k$-extendable graph on $\nu$ vertices with $2k+2 \le \nu \le 4k$ satisfies $\delta(G) \in \{k+1, 2k, 2k+1\}$. The case $k=1$ was settled by He, Lu, and Xue (2026), and the cases $k=2$ and $k=3$ were recently settled by Gan and Huang (2026). We resolve the next open case, $k=4$: every connected minimally $4$-extendable graph $G$ on $\nu \le 16$ vertices satisfies $\nu \in \{10, 12, 14, 16\}$ and $\delta(G) \in \{5, 8, 9\}$; more precisely, $\delta(G) \in \{5, 9\}$ when $\nu \in \{10, 12, 14\}$ and $\delta(G) \in \{5, 8, 9\}$ when $\nu = 16$, with all three values $5$, $8$, and $9$ attained across $\nu \le 16$ by $K_{5,5}$, $(K_8 \cup K_8) + M_8$, and $K_{10}$. Earlier bounds of Ananchuen and Caccetta (1994, 1997) already cover $\nu \in \{10, 12\}$ and leave only $\delta(G) = 10$ at $\nu = 14$ and $\delta(G) \in \{10, 11\}$ at $\nu = 16$ open. At $\nu = 16$, we classify eight-vertex Tutte obstructions of maximum complement degree at most $6$, prove a ten-vertex hitting lemma (which also gives a direct proof that $\delta(G) \neq 8$ for every $4$-extendable graph on $14$ vertices), eliminate all eight-vertex obstructions in $\overline{G}$ via complement closure and twin-$K_{3,5}$ edge deletion, and obtain a contradiction from a global charging bound ($160 \le 128$). The full proof (conditional only on the degree consequence of Lou and Yu's 2004 non-bipartite bound, passed as an explicit hypothesis) is formalized in Lean~4 without SAT solvers or graph enumeration.
+Lou and Yu conjectured in 2004 that a minimally $k$-extendable graph on at most $4k$ vertices has minimum degree $k+1$, $2k$ or $2k+1$. We give a short proof for $k=4$. It counts common neighbours in the complement, and it gives the upper bound $2k+1$ for all $k\le 4$ at once. The argument is formalized in Lean~4.
 \end{abstract}
 
-\noindent\textbf{Keywords:} minimally $k$-extendable graph; perfect matching; minimum degree; Lou--Yu conjecture; Lean~4.
+\section{Introduction}
 
-\noindent\textbf{Mathematics Subject Classification (2020):} 05C70, 05C07.
+All graphs are finite and simple. A connected graph $G$ on $\nu\ge 2k+2$ vertices is \emph{$k$-extendable} if it has a matching of size $k$ and every matching of size $k$ is contained in a perfect matching. It is \emph{minimally $k$-extendable} if, in addition, $G-e$ is not $k$-extendable for any edge $e$. Plummer~\cite{Plummer1980} introduced $k$-extendable graphs and proved that they are $(k+1)$-connected, so their minimum degree $\delta(G)$ is at least $k+1$. Minimally $k$-extendable graphs were introduced by Ananchuen and Caccetta~\cite{AC}.
 
-\section{Introduction}\label{sec:intro}
-
-All graphs in this paper are finite, simple, and undirected. Let $G = (V, E)$ be a graph on $\nu = |V|$ vertices, with minimum degree $\dmin(G)$ and maximum degree $\dmax(G)$. Following Plummer~\cite{Plummer1980} and Ananchuen and Caccetta~\cite{AnanchuenCaccetta1994}, we say that a graph $G$ is \emph{$k$-extendable} if $G$ contains a matching of size $k$ and every matching of size $k$ is contained in a perfect matching of $G$, and \emph{minimally $k$-extendable} if $G$ is $k$-extendable and $G - e$ is not $k$-extendable for every edge $e \in E(G)$. (In~\cite{Plummer1980,AnanchuenCaccetta1994}, connectedness and $\nu \ge 2k+2$ are assumed as standing conventions; we state both hypotheses explicitly whenever they are used.)
-
-Plummer~\cite{Plummer1980} proved that every connected $k$-extendable graph on $\nu \ge 2k+2$ vertices is $(k+1)$-connected, whence $\dmin(G) \ge k+1$. This lower bound is attained by every minimally $k$-extendable bipartite graph, as proved by Lou~\cite{Lou1999}. For non-bipartite graphs, Lou and Yu~\cite{LouYu2004} proved that if $G$ is connected, non-bipartite, and $k$-extendable on $\nu$ vertices with $2k+2 \le \nu \le 4k$, then its connectivity satisfies $\kappa(G) \ge 2k$, and in particular $\dmin(G) \ge 2k$. They posed the following conjecture (with connectedness and $\nu \ge 2k+2$ as standing assumptions).
-
-\begin{conjecture}[Lou and Yu~\cite{LouYu2004}]\label{conj:lou-yu}
-Let $G$ be a connected minimally $k$-extendable graph on $\nu$ vertices with $2k+2 \le \nu \le 4k$. Then
-\[
-\dmin(G) \in \{k+1,\; 2k,\; 2k+1\}.
-\]
+\begin{conjecture}[Lou and Yu~\cite{LouYu2004}]\label{conj}
+If $G$ is a minimally $k$-extendable graph on at most $4k$ vertices, then $\delta(G)\in\{k+1,2k,2k+1\}$.
 \end{conjecture}
 
-Several general results of Ananchuen and Caccetta~\cite{AnanchuenCaccetta1994,AnanchuenCaccetta1997} constrain $\dmin(G)$ for minimally $k$-extendable graphs on $\nu = 2n$ vertices:
-\begin{itemize}
-\item For $k = n - 1$ ($\nu = 2k+2$), the connected $(n-1)$-extendable graphs are precisely $K_{n,n}$ and $K_{2n}$~\cite[Theorem~4.1]{AnanchuenCaccetta1994}.
-\item For $k = n - 2$ ($\nu = 2k+4$, $2n \ge 10$), every connected minimally $(n-2)$-extendable graph satisfies $\dmin(G) \in \{n-1, 2n-3\}$~\cite[Theorem~4.2]{AnanchuenCaccetta1994}.
-\item Every connected minimally $k$-extendable graph $G \neq K_{2n}$ satisfies $\dmin(G) \le n + k - 1$~\cite[Theorem~3.3]{AnanchuenCaccetta1994}, and moreover either $k+1 \le \dmin(G) \le n$ or $\dmin(G) \ge 2k+1$~\cite{AnanchuenCaccetta1997}.
-\end{itemize}
-For small $k$, Conjecture~\ref{conj:lou-yu} was settled for $k=1$ ($\dmin(G) \in \{2,3\}$) by He, Lu, and Xue~\cite{HeLuXue2026}, for claw-free $k=2$ by Guo, Lu, and Zhang~\cite{GuoLuZhang2025}, and recently for all $k=2$ ($\dmin(G) \in \{3,4,5\}$) and $k=3$ ($\dmin(G) \in \{4,7\}$ at $\nu \in \{8,10\}$ and $\dmin(G) \in \{4,6,7\}$ at $\nu = 12$) by Gan and Huang~\cite{GanHuang2026}.
+Two parts of the conjecture are known for every $k$. Let $G$ be as in the conjecture. If $G$ is bipartite, then $\delta(G)=k+1$ by a theorem of Lou~\cite{Lou1999}. If $G$ is not bipartite, then $G$ is $2k$-connected by a theorem of Lou and Yu~\cite{LouYu2004}, so $\delta(G)\ge 2k$. What remains is the upper bound $\delta(G)\le 2k+1$ for non-bipartite graphs.
 
-In this paper we settle Conjecture~\ref{conj:lou-yu} for $k=4$.
+Much of this is also known. Ananchuen and Caccetta~\cite{AC} proved that $\delta(G)\le \nu/2+k-1$ unless $G$ is complete, which is enough when $\nu\le 2k+4$. On fewer than $4k$ vertices the question is about factor-critical graphs. Zhang, Wang and Lou~\cite{ZhangWangLou} proved that a non-bipartite graph on at most $4k-2$ vertices is $k$-extendable if and only if it is \emph{$2k$-factor-critical}, meaning that deleting any $2k$ vertices leaves a graph with a perfect matching. Favaron and Shi~\cite{FavaronShi} asked whether every minimally $q$-factor-critical graph has minimum degree $q+1$, and proved this for graphs on at most $q+6$ vertices. Guo and Zhang proved it for $q+8$ and $q+10$ vertices~\cite{GuoZhang8,GuoZhang10}. On exactly $4k$ vertices, with $k\ge 2$, a non-bipartite $k$-extendable graph need not be $2k$-factor-critical, and Zhang, Lou and Zhang~\cite{ZhangLouZhang} described the exceptions. The full conjecture was proved for $k=1$ by He, Lu and Xue~\cite{HeLuXue} and for $k=2,3$ by Gan and Huang~\cite{GanHuang}.
 
-\begin{theorem}\label{thm:main}
-Let $G$ be a connected minimally $4$-extendable graph on $\nu \le 16$ vertices. Then $\nu \in \{10, 12, 14, 16\}$ and $\dmin(G) \in \{5, 8, 9\}$. More precisely, the only possible values of $\dmin(G)$ are:
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item $\dmin(G) = 5$ if $G$ is bipartite;
-\item $\dmin(G) \in \{5, 9\}$ if $\nu \in \{10, 12, 14\}$;
-\item $\dmin(G) \in \{5, 8, 9\}$ if $\nu = 16$.
-\end{enumerate}
-Moreover, all three values $5$, $8$, and $9$ are attained by connected regular minimally $4$-extendable graphs of order at most $16$: namely $K_{5,5}$ ($\nu = 10$, $\dmin = 5$), $G_4 = (K_8 \cup K_8) + M_8$ ($\nu = 16$, $\dmin = 8$), and $K_{10}$ ($\nu = 10$, $\dmin = 9$).
+For $k=4$, these results cover the orders $10$, $12$ and $14$, and also the graphs on $16$ vertices that are $8$-factor-critical. We settle the remaining case. Our proof does not need the results on factor-critical graphs and treats all orders together.
+
+\begin{theorem}\label{main}
+If $G$ is a minimally $4$-extendable graph on at most $16$ vertices, then $\delta(G)\in\{5,8,9\}$. All three values occur.
 \end{theorem}
 
-Note that Theorem~\ref{thm:main} does not claim attainment of every listed degree at each individual order (for instance, at $\nu = 12$ and $\nu = 14$ we establish $\dmin(G) \in \{5, 9\}$ without determining whether $\dmin = 9$ is realized at those orders).
+The three values are attained by $K_{5,5}$ and $K_{10}$~\cite{AC}, and by two disjoint copies of $K_8$ joined by a perfect matching~\cite{GanHuang}. The main step is the following upper bound. Since $4k\le 2k+8$ for $k\le 4$, it covers the whole range of Conjecture~\ref{conj} for these $k$.
 
-\begin{remark}[Connectedness]\label{rem:connected}
-The connectedness hypothesis in Conjecture~\ref{conj:lou-yu} and Theorem~\ref{thm:main} is essential: the disconnected union $K_8 \cup K_8$ on $16$ vertices is minimally $4$-extendable under the matching-extension definition and has minimum degree $7 \notin \{5,8,9\}$. For any connected $4$-extendable graph $G$ on $\nu \ge 10$ vertices, Plummer's theorem implies $\kappa(G) \ge 5$, so $G - e$ is automatically connected for every $e \in E(G)$; hence our minimality condition agrees with the definition requiring $G - e$ to remain connected.
+\begin{theorem}\label{upper}
+Let $k\ge 1$. If $G$ is a minimally $k$-extendable graph on at most $\min(4k,\,2k+8)$ vertices, then $\delta(G)\le 2k+1$.
+\end{theorem}
+
+Theorem~\ref{main} follows from Theorem~\ref{upper} and the two results quoted after Conjecture~\ref{conj}. Only the case $k=4$, $\nu=16$ of Theorem~\ref{upper} is not covered by the papers above.
+
+\paragraph{Idea of the proof.} Suppose that $\delta(G)\ge 2k+2$, and let $F$ be the complement of $G$. Then $F$ has small maximum degree. Minimality says that every edge $uv$ of $G$ is needed for some perfect matching on a small vertex set. By Tutte's theorem this forces $u$ and $v$ to have at least two common neighbours in $F$, apart from some exceptional pairs. Counting paths of length two in $F$ then shows that $F$ has too few edges for this to happen. For $\nu=16$ the count is exactly tight, and the equality case is excluded separately.
+
+\paragraph{Related work.} A first version of our formalization, with a longer proof of the case $k=4$, was made public on 25 November 2026. The shorter proof given here was found later. On 30 November 2026, Wadhawan~\cite{Wadhawan} announced a computer-assisted proof of the conjecture for $k\le 6$. It combines the reductions quoted above with structural arguments and computer search. Our proof of Theorem~\ref{upper} uses nothing beyond Tutte's theorem and can be checked by hand.
+
+\paragraph{Formal verification and use of AI.} The proof of Theorem~\ref{upper} is formalized in Lean~4 with Mathlib~\cite{repo}. The formalization also derives Theorem~\ref{main}, taking one published result as an explicit hypothesis, namely that $\delta(G)\ge 8$ when $G$ is not bipartite~\cite{LouYu2004}. The proof, the formalization and the text of this paper were produced largely with AI systems (Claude and Gemini) working under the author's direction. The author takes responsibility for the content.
+
+\section{Pairs of vertices in the complement}\label{sec:pairs}
+
+We write $N(x)$ and $d(x)$ for the neighbourhood and degree of $x$ in $F$, and $c(x,y)=|N(x)\cap N(y)|$. For a set $T$ of vertices, $G[T]$ is the subgraph induced by $T$.
+
+In this section and the next, $G$ is a minimally $k$-extendable graph on $\nu\le\min(4k,2k+8)$ vertices, and we suppose for contradiction that $\delta(G)\ge 2k+2$. Let $F$ be the complement of $G$ and put
+\[
+D=\nu-2k-3 .
+\]
+Every vertex satisfies $d(x)\le \nu-1-(2k+2)=D$. Since $\nu$ is even and $2k+2<\nu\le 2k+8$, we have $D\in\{1,3,5\}$.
+
+\begin{lemma}\label{critical}
+For every edge $uv$ of $G$ there is a set $T$ of $D+3$ vertices, containing $u$ and $v$, such that $G[T]$ has a perfect matching and $G[T]-uv$ has none.
+\end{lemma}
+
+\begin{proof}
+Since $\delta(G)\ge 2k+2$, we can choose $k$ disjoint edges of $G$ greedily while avoiding $u$. So $G-uv$ has a matching of size $k$. It is also connected, because its minimum degree is at least $2k+1$ and $\nu\le 4k$. As $G-uv$ is not $k$-extendable, it has a matching $M$ of size $k$ that is in no perfect matching of $G-uv$. But $M$ is in a perfect matching of $G$. Let $T$ be the set of vertices not covered by $M$. Then $|T|=\nu-2k=D+3$, the graph $G[T]$ has a perfect matching, and every perfect matching of $G[T]$ uses $uv$.
+\end{proof}
+
+\begin{definition}
+An ordered pair $(x,y)$ of distinct vertices that are not adjacent in $F$ is \emph{exceptional} if there are two vertices $a_1\ne a_2$ with the same neighbourhood $B=N(a_1)=N(a_2)$ such that $|B|=D$, $y\in B$, and $x$ is adjacent in $F$ to every vertex of $B\setminus\{y\}$. See Figure~\ref{fig}.
+\end{definition}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.95,every node/.style={font=\small},
+  v/.style={circle,fill,inner sep=1.6pt}]
+\foreach \i/\y in {1/2,2/1,3/0} \coordinate (l\i) at (0,\y);
+\foreach \i/\y in {1/3,2/2,3/1,4/0,5/-1} \coordinate (b\i) at (3.6,\y);
+\foreach \i in {1,...,5} {\draw[black!45] (l1)--(b\i); \draw[black!45] (l2)--(b\i);}
+\foreach \i in {1,...,4} \draw[thick] (l3)--(b\i);
+\draw[thick,dashed] (l3)--(b5);
+\node[v,label=left:$a_1$] at (l1) {};
+\node[v,label=left:$a_2$] at (l2) {};
+\node[v,label=left:$x$] at (l3) {};
+\foreach \i in {1,...,4} \node[v] at (b\i) {};
+\node[v,label=right:$y$] at (b5) {};
+\draw[rounded corners=8pt,black!60] (3.25,-1.35) rectangle (4.25,3.35);
+\node at (4.6,1) {$B$};
+\end{tikzpicture}
+\caption{An exceptional pair $(x,y)$ in $F$ for $D=5$. The only missing edge between $\{x,a_1,a_2\}$ and $B$ is $xy$.}\label{fig}
+\end{figure}
+
+\begin{lemma}\label{pair}
+Let $u,v$ be distinct vertices that are not adjacent in $F$. Then one of the following holds.
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item $c(u,v)\ge 3$.
+\item $c(u,v)\ge 2$ and $F$ contains a triangle.
+\item $(u,v)$ or $(v,u)$ is exceptional.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $T$ be as in Lemma~\ref{critical}. By Tutte's theorem and parity, there are a set $S\subseteq T$ and at least $|S|+2$ odd components of $(G-uv)[T\setminus S]$. Let $C_1,C_2,\dots$ be the vertex sets of these components. Since $F$ is the complement of $G$, every vertex of $C_i$ is adjacent in $F$ to every vertex of $T\setminus(S\cup C_i)$, with the possible exception of the pair $uv$.
+
+Take a perfect matching of $G[T]$. It matches some vertex of each $C_i$ to a vertex outside $C_i$, because $|C_i|$ is odd. At most $|S|$ of the sets $C_i$ are matched into $S$ in this way, so for at least two of them there is an edge of $G$ from $C_i$ to $T\setminus(S\cup C_i)$. This edge can only be $uv$. Hence we may assume that $u\in C_1$ and $v\in C_2$.
+
+Let $R=T\setminus(S\cup C_1\cup C_2)$. Every vertex of $R$ is a common neighbour of $u$ and $v$ in $F$. In particular, $c(u,v)\ge|R|$. Moreover, a vertex of $C_i$ has at least $|T|-|S|-|C_i|$ neighbours in $F$ if it is not $u$ or $v$, and at least $|T|-|S|-|C_i|-1$ if it is $u$ or $v$. Since $|T|=D+3$ and all degrees are at most $D$, we get
+\begin{equation}\label{size}
+|S|+|C_i|\ge 3 \ \text{ if } C_i\not\subseteq\{u,v\}, \qquad |S|+|C_i|\ge 2\ \text{ for all } i .
+\end{equation}
+
+\emph{Case $|S|\ge 2$.} There are sets $C_3,C_4\subseteq R$. Pick $x\in C_3$ and $y\in C_4$. Then $u,x,y$ form a triangle in $F$ and $|R|\ge 2$, so (b) holds.
+
+\emph{Case $|S|=1$.} There is a set $C_3\subseteq R$. By~\eqref{size} we have $|C_3|\ge 2$, and $|C_3|$ is odd, so $|R|\ge 3$ and (a) holds.
+
+\emph{Case $S=\varnothing$.} By~\eqref{size} and parity, $|C_1|\ge 3$ and $|C_2|\ge 3$. Also $|R|=D+3-|C_1|-|C_2|$ is even. If $R\neq\varnothing$, then $|R|\ge 2$. Choose $x\in C_1\setminus\{u\}$ and $r\in R$. Then $x,v,r$ form a triangle in $F$, so (b) holds. If $R=\varnothing$, then $|C_1|+|C_2|=D+3\le 8$, so one of the two sets has size $3$ and the other has size $D$. By symmetry we may assume $|C_1|=3$, say $C_1=\{u,a_1,a_2\}$. Both $a_1$ and $a_2$ are adjacent in $F$ to all $D$ vertices of $C_2$, and to nothing else because their degrees are at most $D$. The vertex $u$ is adjacent to all of $C_2$ except $v$. So $(u,v)$ is exceptional.
+\end{proof}
+
+\section{Counting common neighbours}\label{sec:count}
+
+Let $P$ be the set of ordered pairs $(x,y)$ of distinct vertices that are not adjacent in $F$. Call a pair in $P$ \emph{poor} if $c(x,y)\le 1$, and \emph{rich} if $d(y)=D$ and $c(x,y)=D-1$. By Lemma~\ref{pair}, if $(x,y)$ is poor then $(x,y)$ or $(y,x)$ is exceptional.
+
+\begin{lemma}\label{charge}
+There are at most as many poor pairs as rich pairs.
+\end{lemma}
+
+\begin{proof}
+Let $(x,y)$ be exceptional, with $a_1,a_2,B$ as in the definition. We claim that $(x,a_1)$ and $(x,a_2)$ are rich. First, $x\ne a_i$, because $y$ is adjacent to $a_i$ but not to $x$. Second, $x$ is not adjacent to $a_i$, since otherwise $x\in B\setminus\{y\}$ and $x$ would be adjacent to itself. Finally, $N(x)\cap N(a_i)=B\setminus\{y\}$ has $D-1$ elements.
+
+The pair $(x,a_i)$ determines $y$, which is the only neighbour of $a_i$ that is not adjacent to $x$. So different exceptional pairs yield disjoint sets of rich pairs, and there are at least twice as many rich pairs as exceptional ones. Each exceptional pair accounts for at most two poor pairs, $(x,y)$ and $(y,x)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{upper}]
+Counting ordered pairs of distinct neighbours of each vertex $w$ gives
+\begin{equation}\label{paths}
+\sum_{(x,y)\in P}c(x,y)+\sum_{xy\in E(F)}2c(x,y)=\sum_{w}d(w)\bigl(d(w)-1\bigr).
+\end{equation}
+Each vertex $w$ is the first entry of $\nu-1-d(w)=D+2k+2-d(w)$ pairs in $P$, so
+\begin{equation}\label{N}
+|P|=\sum_w \bigl(D+2k+2-d(w)\bigr)\ \ge\ (2k+2)\,\nu .
+\end{equation}
+
+\emph{Case $D=1$.} All degrees are at most $1$, so no two vertices have a common neighbour. In particular there are no exceptional pairs. This contradicts Lemma~\ref{pair}, applied to any edge $uv$ of $G$.
+
+\emph{Case $D=3$.} Here $\nu=2k+6\le 4k$, so $k\ge 3$ and $|P|\ge 8\nu$ by~\eqref{N}. By~\eqref{paths}, the sum of $c(x,y)$ over $P$ is at most $6\nu$, so at most $3\nu$ pairs satisfy $c(x,y)\ge 2$. Rich pairs are among them, so by Lemma~\ref{charge} there are at most $3\nu$ poor pairs. Hence $|P|\le 6\nu$, a contradiction.
+
+\emph{Case $D=5$.} Here $\nu=2k+8\le 4k$, so $k\ge 4$ and $D+2k+2\ge 15$. Let $p$ and $r$ be the numbers of poor and rich pairs. A rich pair has $c(x,y)=4$ and a pair that is not poor has $c(x,y)\ge2$, so every pair in $P$ satisfies
+\begin{equation}\label{pointwise}
+c(x,y)+2\cdot[(x,y)\text{ poor}]\ \ge\ 2+2\cdot[(x,y)\text{ rich}] .
+\end{equation}
+Summing over $P$ and using $p\le r$, we obtain $\sum_{P}c(x,y)\ge 2|P|+2r-2p\ge 2|P|$. With~\eqref{paths} and~\eqref{N} this gives
+\[
+\sum_w d(w)\bigl(d(w)-1\bigr)\ \ge\ 2|P|+\sum_{xy\in E(F)}2c(x,y)\ \ge\ \sum_w 2\bigl(15-d(w)\bigr)+\sum_{xy\in E(F)}2c(x,y) ,
+\]
+that is,
+\[
+\sum_w\bigl(d(w)^2+d(w)-30\bigr)\ \ge\ \sum_{xy\in E(F)}2c(x,y)\ \ge\ 0 .
+\]
+Since $d(w)\le 5$, every term on the left is at most $0$. So equality holds at every step. (For $k\ge5$ this is already impossible, because then $D+2k+2>15$.) This has three consequences.
+\begin{enumerate}[label=(\roman*),nosep]
+\item $c(x,y)=0$ for every edge $xy$ of $F$, so $F$ has no triangle.
+\item Equality holds in~\eqref{pointwise} for every pair in $P$.
+\item $p=r$.
+\end{enumerate}
+There are no exceptional pairs. Indeed, $a_1$ and $a_2$ in the definition are not adjacent and have $c(a_1,a_2)=5$, which contradicts (ii). Hence $p=0$ by Lemma~\ref{pair}, and $r=0$ by (iii). Now (ii) says that $c(x,y)=2$ for every pair in $P$. But then Lemma~\ref{pair} leaves only case (b), which requires a triangle and contradicts (i).
+\end{proof}
+
+\begin{remark}
+The case $k=4$, $\nu=16$ also follows from Lemma~\ref{pair} and published results. Suppose that $\delta(G)\ge 10$. If $G$ is $8$-factor-critical, then it is minimally $8$-factor-critical, because $8$-factor-critical graphs are $4$-extendable, and $\delta(G)=9$ by~\cite{GuoZhang8}. Otherwise, since $G$ is not bipartite, \cite[Theorem~2.1]{ZhangLouZhang} gives $\delta(G)\le 11$ and splits the vertex set into sets $A,B,C,D'$ of sizes $3,5,3,5$ such that $F$ contains all edges between $A$ and $B$ and all edges between $C$ and $D'$. Take $u\in A$ and $v\in C$. Degrees in $F$ are at most $5$, so $N(u)=B$ and $N(v)=D'$, and $c(u,v)=0$. By Lemma~\ref{pair} and symmetry we may assume that $(u,v)$ is exceptional. Then $a_1\in N(v)=D'$, so $N(a_1)$ contains $C$. But $N(a_1)\subseteq N(u)\cup\{v\}=B\cup\{v\}$, a contradiction.
 \end{remark}
 
-\subsection*{What is new and proof overview}
+\begin{remark}
+The count alone does not finish the case $\nu=16$. The Clebsch graph is $5$-regular on $16$ vertices, has no triangle, and any two non-adjacent vertices have exactly two common neighbours, so it satisfies every equality above. Its complement is $4$-extendable with minimum degree $10$, but it is not minimally $4$-extendable. For $k=5$ and $\nu=20$ we would have $D=7$, and the same count no longer gives a contradiction.
+\end{remark}
 
-By Plummer~\cite{Plummer1980}, Lou~\cite{Lou1999}, Lou and Yu~\cite{LouYu2004}, and Ananchuen and Caccetta~\cite{AnanchuenCaccetta1994,AnanchuenCaccetta1997}, the orders $\nu \in \{10, 12\}$ are already covered (giving $\dmin(G) \in \{5, 9\}$), $\dmin(G) = 8$ is excluded for minimally $4$-extendable graphs at $\nu = 14$ (since $n = 7 < 8 < 9 = 2k+1$), and $\dmin(G) \le n + k - 1$ bounds $\dmin(G) \le 10$ at $\nu = 14$ and $\dmin(G) \le 11$ at $\nu = 16$. Thus the genuinely open cases of Conjecture~\ref{conj:lou-yu} for $k=4$ are excluding $\dmin(G) = 10$ at $\nu = 14$ and excluding $\dmin(G) \in \{10, 11\}$ at $\nu = 16$.
+\begin{thebibliography}{99}\small
 
-For completeness and unified formal verification, Section~\ref{sec:small} includes short self-contained proofs for $\nu \in \{10, 12\}$ before settling $\dmin(G) \le 9$ at $\nu = 14$. At $\nu = 14$, assuming $\dmin(G) \ge 10$ gives $\dmax(F) \le 3$ in $F = \ov{G}$; every $8$-set of $G$ has a perfect matching, so $4$-extendability forces every $6$-set of $G$ to have a perfect matching, making $F$ free of $K_4$ and $K_{3,3}$. Minimality then classifies every ordered edge of $G$ into three $6$-vertex obstruction types whose total count is at most $42 + 14 + 42 = 98 < 140$.
+\bibitem{repo}
+I.~Baida, \emph{Lean~4 formalization accompanying this paper}, 2026, \url{https://github.com/grandiser/lou-yu-conjecture-k4}.
 
-The main technical obstacle occurs at the critical order $\nu = 16$, where $\dmin(G) \ge 10$ yields $\dmax(F) \le 5$ and the complementary subsets have order $8$. Unlike at $\nu = 14$, an $8$-vertex graph with complement maximum degree at most $5$ need not have a perfect matching: we show via Tutte's theorem (Theorem~\ref{thm:tutte8} and Corollary~\ref{cor:tutte8-5}) that it fails to have a perfect matching if and only if its complement contains one of three minimal obstructions $\Bbad = \{K_5,\; K_3 \vee 3K_1,\; K_{3,5}\}$, and for complement maximum degree at most $6$ the necessary obstruction list adds only $K_2 \vee 5K_1$ and $K_1 \vee K_{3,3}$. The proof at $\nu = 16$ then splits into two stages:
-\begin{enumerate}[label=\textbf{Stage \arabic*.}, leftmargin=*]
-\item \textbf{Hitting lemma and closure elimination (Section~\ref{sec:order16-closure}).} We prove that every $10$-vertex graph $H$ with $\dmax(H) \le 5$ contains an $8$-vertex induced subgraph avoiding $\Bbad$ (Lemma~\ref{lem:hitting10}). As an immediate dividend, Lemma~\ref{lem:hitting10} also yields a short, self-contained proof that no $4$-extendable graph on $14$ vertices has $\dmin(G) = 8$ without assuming minimality (Proposition~\ref{prop:order14-not8}). At $\nu = 16$, $4$-extendability implies that if an $8$-set $S$ fails to have a perfect matching in $G$, then so does $V \setminus S$. Applying Lemma~\ref{lem:hitting10} (and its $11$-vertex corollary) rules out $K_5$ and $K_3 \vee 3K_1$ in $F$. If $F$ contains $K_{3,5}$, closure forces a vertex-disjoint twin $K_{3,5}$ on the remaining $8$ vertices; deleting an edge of $G$ between their $3$-sides creates none of the five obstructions of Theorem~\ref{thm:tutte8}, leaving the family of good $8$-sets unchanged and contradicting minimality. Hence $F$ is completely $\Bbad$-free.
-\item \textbf{Local and global charging (Section~\ref{sec:order16-count}).} Since $F$ is $\Bbad$-free with $\dmax(F) \le 5$, every ordered edge $(u,v)$ of $G$ must trigger one of six concrete patterns in $F + uv$ (Lemma~\ref{lem:obs8}). We bound the six pattern classes by: (a) a local neighborhood inequality $|S_1(a)| + 3|S_{2a}(a)| \le 6$ at each vertex $a$, yielding at most $32$ pairs for Patterns~1 and~2a; (b) a uniqueness lemma for directed $K_1 \vee K_{3,3}$ pairs, yielding at most $32$ pairs for Pattern~5; and (c) charging Patterns~4, 3, and~2b to the disjoint sets $O$ and $C$ of degree-$5$ open and closed twins in $F$, yielding at most $|O| + 3|O| + 2|C| \le 4(|O|+|C|) \le 64$ pairs. Summing gives $160 \le 32 + 32 + 64 = 128$, a contradiction.
-\end{enumerate}
+\bibitem{AC}
+N.~Ananchuen and L.~Caccetta, \emph{On minimally $k$-extendable graphs}, Australas.\ J.\ Combin.\ \textbf{9} (1994), 153--168.
 
-The main results and supporting arguments have been formalized in Lean~4~\cite{Baida2026Lean}; Section~\ref{sec:lean} documents the exact correspondence between paper statements and Lean declarations.
+\bibitem{FavaronShi}
+O.~Favaron and M.~Shi, \emph{Minimally $k$-factor-critical graphs}, Australas.\ J.\ Combin.\ \textbf{17} (1998), 89--97.
 
-\section{Preliminaries and Small-Order Tutte Obstructions}\label{sec:prelim}
+\bibitem{GanHuang}
+Z.~Gan and Y.~Huang, \emph{The minimum degree of minimally $k$-extendable graphs for some $k$}, arXiv:2611.22690, 2026.
 
-For a graph $G = (V, E)$, let $F = \ov{G}$ denote its complement, $N_F(v)$ the open neighborhood of $v$ in $F$, $N_F[v] = N_F(v) \cup \{v\}$ its closed neighborhood, and $d_F(v) = |N_F(v)|$. For $S \subseteq V$, $G[S]$ denotes the induced subgraph on $S$, and $G - uv$ (resp.\ $F + uv$) denotes the graph obtained by deleting $uv \in E(G)$ (resp.\ adding $uv \notin E(F)$); clearly $\ov{G - uv} = F + uv$. For two graphs $H_1, H_2$, $H_1 \cup H_2$ is their vertex-disjoint union and $H_1 \vee H_2$ is their join (obtained from $H_1 \cup H_2$ by adding all edges between $V(H_1)$ and $V(H_2)$). In particular, $K_a \vee bK_1$ denotes a clique $A$ of size $a$ completely joined to a disjoint set $B$ of size $b$ (edges inside $B$ are permitted when we say a graph \emph{contains} $K_a \vee bK_1$ as a subgraph, i.e., not necessarily induced), and $K_1 \vee K_{3,3}$ denotes a vertex $z$ adjacent to all six vertices of a subgraph $K_{3,3}$ disjoint from $\{z\}$. Two distinct vertices $a_1, a_2$ are \emph{open twins} in $F$ if $N_F(a_1) = N_F(a_2)$ (which forces $a_1 a_2 \notin E(F)$), and \emph{closed twins} in $F$ if $a_1 a_2 \in E(F)$ and $N_F[a_1] = N_F[a_2]$.
+\bibitem{GuoZhang8}
+J.~Guo and H.~Zhang, \emph{Minimally $k$-factor-critical graphs for some large $k$}, Graphs Combin.\ \textbf{39} (2023), Paper~60.
 
-We write $\operatorname{PM}(H)$ for the statement that $H$ has a perfect matching. We begin with the characterization of $k$-extendability via complementary induced subgraphs (cf.\ Gan and Huang~\cite[Lemma~3.3]{GanHuang2026}).
+\bibitem{GuoZhang10}
+J.~Guo and H.~Zhang, \emph{Minimum degree of minimal $(n-10)$-factor-critical graphs}, Discrete Math.\ \textbf{347} (2024), 113839.
 
-\begin{lemma}\label{lem:compl-pm}
-Let $G$ be a graph on $\nu$ vertices and $k \ge 1$.
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item $G$ is $k$-extendable if and only if there exists a $2k$-set $S \subseteq V(G)$ with $\operatorname{PM}(G[S])$ and, for every $2k$-set $S \subseteq V(G)$, $\operatorname{PM}(G[S]) \implies \operatorname{PM}(G[V \setminus S])$.
-\item If $G$ has a $2k$-set $S$ with $\operatorname{PM}(G[S])$ and every $(\nu - 2k)$-set $T \subseteq V(G)$ satisfies $\operatorname{PM}(G[T])$, then $G$ is $k$-extendable.
-\item Suppose $\nu = 4k$ and $G$ is $k$-extendable. If a graph $G'$ on the same vertex set satisfies $\operatorname{PM}(G'[S]) \iff \operatorname{PM}(G[S])$ for every $2k$-set $S \subseteq V(G)$, then $G'$ is $k$-extendable.
-\end{enumerate}
-\end{lemma}
-
-\begin{proof}
-A matching $M$ of size $k$ covers a $2k$-set $S = V(M)$ with $\operatorname{PM}(G[S])$, and $M$ extends to a perfect matching of $G$ if and only if $G[V \setminus S]$ has a perfect matching. Conversely, any perfect matching of $G[S]$ for a $2k$-set $S$ is a matching of size $k$. This proves~(i), and~(ii) and~(iii) are immediate consequences of~(i).
-\end{proof}
-
-\begin{proposition}\label{prop:orders-lower}
-Let $G$ be a connected minimally $4$-extendable graph on $\nu \le 16$ vertices. Then:
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item $\nu \in \{10, 12, 14, 16\}$;
-\item $\dmin(G) \ge 5$ (Plummer~\cite{Plummer1980});
-\item if $G$ is bipartite, then $\dmin(G) = 5$ (Lou~\cite{Lou1999});
-\item if $G$ is non-bipartite, then $\dmin(G) \ge 8$ (Lou and Yu~\cite{LouYu2004}).
-\end{enumerate}
-\end{proposition}
-
-\begin{proof}
-Since $G$ has a $4$-matching extending to a perfect matching, $\nu$ is even and $\nu \ge 8$. Suppose for contradiction that $\nu = 8$, and let $M_0$ be a $4$-matching of $G$. Then $M_0$ is a perfect matching of $G$. Fix an edge $v_0 v_1 \in M_0$. Since $G$ is connected and $\nu = 8 > 2$, there is an edge $ab \in E(G)$ with $a \in \{v_0, v_1\}$ and $b \notin \{v_0, v_1\}$; hence $ab \notin M_0$. In $G' = G - ab$, the $4$-matching $M_0$ survives, and every $4$-matching of $G'$ already spans all $8$ vertices and is therefore a perfect matching. Thus $G'$ is $4$-extendable, contradicting minimality. Hence $\nu \in \{10, 12, 14, 16\}$, proving~(i). Parts~(ii)--(iv) are the cited theorems; note that~(ii) and~(iii) for $k=4, \nu \le 16$ are also formalized directly in Lean~4 (\texttt{plummer\_min\_degree} and \texttt{bipartite\_min\_4ext\_deg\_five}).
-\end{proof}
-
-We repeatedly apply Tutte's perfect matching theorem~\cite{Tutte1947} in the following complement form: if $H$ is a graph on an even number $n$ of vertices with $\neg \operatorname{PM}(H)$, then there exist a Tutte set $S \subseteq V(H)$ and a collection $\mathcal{C}$ of pairwise disjoint odd subsets of $V(H) \setminus S$ (the odd components of $H - S$) with $|\mathcal{C}| \ge |S| + 2$ (by parity, $|\mathcal{C}| \equiv |S| \pmod 2$) such that in $X = \ov{H}$, every vertex $v \in c \in \mathcal{C}$ is adjacent to every vertex of $(V(H) \setminus S) \setminus c$. In particular,
-\begin{equation}\label{eq:tutte-deg}
-n - |S| - |c| \le d_X(v) \qquad \text{for every } c \in \mathcal{C} \text{ and } v \in c,
-\end{equation}
-and picking one vertex from each member of any subcollection $\mathcal{D} \subseteq \mathcal{C}$ yields a clique of size $|\mathcal{D}|$ in $X$.
-
-We collect the small-order Tutte facts needed in Sections~\ref{sec:small}--\ref{sec:order16-count}.
-
-\begin{lemma}\label{lem:tutte4-8}
-Let $X$ be a graph on $n$ vertices.
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item \textup{(Order $4$, cf.~\cite[Lemma~3.4]{GanHuang2026})} If $n = 4$ and $\neg \operatorname{PM}(\ov{X})$, then $X$ contains $K_3$ or a vertex of degree $3$.
-\item \textup{(Order $8$, Dirac bound~\cite{Dirac1952})} If $n = 8$ and $\dmax(X) \le 3$, then $\operatorname{PM}(\ov{X})$.
-\end{enumerate}
-\end{lemma}
-
-\begin{proof}
-(i) Let $(S, \mathcal{C})$ be a Tutte partition of $\ov{X}$. Since $|S| + 2 \le |\mathcal{C}| \le \sum_{c \in \mathcal{C}} |c| \le 4 - |S|$, we have $|S| \le 1$. If $|S| = 0$ and $|\mathcal{C}| \ge 3$, then $X$ contains $K_3$; if $|S| = 0$ and $|\mathcal{C}| = 2$, at least one of the two odd components is a singleton (otherwise both have size at least $3$, giving $6 > 4$), so its unique vertex has degree $3$ in $X$ by~\eqref{eq:tutte-deg}. If $|S| = 1$, then $|\mathcal{C}| = 3$, giving a $K_3$ in $X$.
-
-(ii) Suppose $\neg \operatorname{PM}(\ov{X})$ with $n = 8$ and $\dmax(X) \le 3$, and let $(S, \mathcal{C})$ be a Tutte partition. Then $|S| \le 3$ and by~\eqref{eq:tutte-deg}, every $c \in \mathcal{C}$ has $|c| \ge 8 - |S| - 3 = 5 - |S|$. Since $|c|$ is odd: for $|S| = 0$ we get $|c| \ge 5$ and $|\mathcal{C}| \ge 2$, impossible since $5 \cdot 2 > 8$; for $|S| = 1$, $|c| \ge 5$ (odd $\ge 4$) and $|\mathcal{C}| \ge 3$, impossible since $5 \cdot 3 + 1 > 8$; for $|S| = 2$, $|c| \ge 3$ and $|\mathcal{C}| \ge 4$, impossible since $3 \cdot 4 + 2 > 8$; for $|S| = 3$, $|c| \ge 3$ (odd $\ge 2$) and $|\mathcal{C}| \ge 5$, impossible since $3 \cdot 5 + 3 > 8$.
-\end{proof}
-
-Next we establish the necessary classification of $8$-vertex Tutte obstructions when $\dmax(X) \le 6$ and the exact equivalence when $\dmax(X) \le 5$.
-
-\begin{theorem}\label{thm:tutte8}
-Let $X$ be a graph on $8$ vertices with $\dmax(X) \le 6$. If $\neg \operatorname{PM}(\ov{X})$, then $X$ contains at least one of the following five subgraphs:
-\[
-K_5, \qquad K_3 \vee 3K_1, \qquad K_{3,5}, \qquad K_2 \vee 5K_1, \qquad K_1 \vee K_{3,3}.
-\]
-\end{theorem}
-
-\begin{proof}
-Let $(S, \mathcal{C})$ be a Tutte partition of $\ov{X}$, so $|S| + 2 \le |\mathcal{C}| \le \sum_{c \in \mathcal{C}} |c| \le 8 - |S|$. If $|\mathcal{C}| \ge 5$, choosing one vertex from each of five distinct odd components gives a $K_5$ in $X$. Thus we may assume $|\mathcal{C}| \le 4$, which forces $|S| \le 2$.
-
-\emph{Case $|S| = 0$.} By~\eqref{eq:tutte-deg} and $\dmax(X) \le 6$, every $c \in \mathcal{C}$ has $|c| \ge 8 - 0 - 6 = 2$, hence $|c| \ge 3$ as $|c|$ is odd. Since $3|\mathcal{C}| \le \sum_{c \in \mathcal{C}} |c| \le 8$ and $|\mathcal{C}| \ge 2$, we get $|\mathcal{C}| = 2$. At least one of the two odd components $c \in \mathcal{C}$ has $|c| = 3$ (otherwise both have size at least $5$, giving $10 > 8$). Then $c$ is completely joined in $X$ to $V(X) \setminus c$ (of size $5$), forming $K_{3,5}$.
-
-\emph{Case $|S| = 1$.} By parity $|\mathcal{C}| = 3$ and $\sum_{c \in \mathcal{C}} |c| \le 7$. Let $m_1$ be the number of singleton components in $\mathcal{C}$ and $m_3 = 3 - m_1$ the number of components of size at least $3$. Then $m_1 + 3m_3 \le 7$, which forces $m_1 \ge 1$.
-\begin{itemize}
-\item If $m_1 \ge 2$, pick two singletons $\{a\}, \{b\} \in \mathcal{C}$. In $X$, $a$ and $b$ are adjacent to each other and to every vertex of $V(X) \setminus (S \cup \{a, b\})$, a set of size $8 - 1 - 2 = 5$. Thus $X$ contains $K_2 \vee 5K_1$.
-\item If $m_1 = 1$, then $m_3 = 2$. Let the components be $\{u\}, A, B$ with $|A|, |B| \ge 3$. Since $1 + |A| + |B| \le 7$, we have $|A| = |B| = 3$. In $X$, all edges between $\{u\}$, $A$, and $B$ are present, giving $K_1 \vee K_{3,3}$.
-\end{itemize}
-
-\emph{Case $|S| = 2$.} Here $|\mathcal{C}| = 4$ and $\sum_{c \in \mathcal{C}} |c| \le 6$. With $m_1 + m_3 = 4$ and $m_1 + 3m_3 \le 6$, we obtain $m_3 \le 1$, so $m_1 \ge 3$. Let $A$ be the union of three singleton components in $\mathcal{C}$, and set $B = V(X) \setminus (S \cup A)$. Then $|A| = 3$, $|B| = 8 - 2 - 3 = 3$, $A$ is a clique in $X$, and every vertex of $A$ is adjacent in $X$ to every vertex of $B$. Thus $X$ contains $K_3 \vee 3K_1$.
-\end{proof}
-
-Let $\Bbad$ denote the family of three obstructions $\{K_5,\; K_3 \vee 3K_1,\; K_{3,5}\}$. We say a graph $X$ \emph{contains $\Bbad$} if $X$ contains at least one member of $\Bbad$ as a subgraph, and is \emph{$\Bbad$-free} otherwise.
-
-\begin{corollary}\label{cor:tutte8-5}
-Let $X$ be a graph on $8$ vertices with $\dmax(X) \le 5$. Then $\neg \operatorname{PM}(\ov{X})$ if and only if $X$ contains $K_5$, $K_3 \vee 3K_1$, or $K_{3,5}$.
-\end{corollary}
-
-\begin{proof}
-For the forward direction, apply Theorem~\ref{thm:tutte8}: neither $K_2 \vee 5K_1$ nor $K_1 \vee K_{3,3}$ can occur because both contain a vertex of degree at least $6$. For the converse, suppose $X$ contains a member of $\Bbad$:
-\begin{itemize}
-\item If $X$ contains $K_5$, then $\ov{X}$ has an independent set of size $5 > 8/2$, so $\neg \operatorname{PM}(\ov{X})$.
-\item If $X$ contains $K_3 \vee 3K_1$ on $A \cup B$ ($|A| = |B| = 3$), let $S = V(X) \setminus (A \cup B)$ ($|S| = 2$). In $\ov{X} - S$, $A$ is an independent set with no edges to $B$, so every vertex of $A$ is an isolated odd component and $B$ has odd size $3$, giving at least $4 > |S|$ odd components; hence $\neg \operatorname{PM}(\ov{X})$.
-\item If $X$ contains $K_{3,5}$ on $A \cup B$ ($|A| = 3, |B| = 5$), then in $\ov{X}$ there is no edge between the odd-sized set $A$ and $B = V(X) \setminus A$, so $\neg \operatorname{PM}(\ov{X})$. \qedhere
-\end{itemize}
-\end{proof}
-
-\section{Orders \texorpdfstring{$\nu = 10, 12, 14$}{v = 10, 12, 14}}\label{sec:small}
-
-For completeness and alignment with our Lean~4 library, we include brief self-contained proofs for $\nu = 10$ and $\nu = 12$ (both already implied by Ananchuen and Caccetta~\cite[Theorems~4.1 and~4.2]{AnanchuenCaccetta1994}) before proving the new upper bound $\dmin(G) \le 9$ at $\nu = 14$.
-
-\begin{proposition}[Order $\nu = 10$, cf.~\cite{AnanchuenCaccetta1994}]\label{prop:order10}
-Let $G$ be a $4$-extendable graph on $10$ vertices. If $\dmin(G) \ge 6$, then $G \cong K_{10}$ (so $\dmin(G) = 9$). In particular, every connected minimally $4$-extendable graph on $10$ vertices has $\dmin(G) \in \{5, 9\}$.
-\end{proposition}
-
-\begin{proof}
-Assume $\dmin(G) \ge 6$, so $\dmax(F) \le 3$ in $F = \ov{G}$. For any two distinct vertices $u, v$, the $8$-set $W = V \setminus \{u, v\}$ satisfies $\dmax(F[W]) \le 3$, so $\operatorname{PM}(G[W])$ holds by Lemma~\ref{lem:tutte4-8}(ii). By Lemma~\ref{lem:compl-pm}(i), $\operatorname{PM}(G[\{u, v\}])$ holds, which means $uv \in E(G)$. Thus $G \cong K_{10}$. The second claim follows from Proposition~\ref{prop:orders-lower}(ii).
-\end{proof}
-
-\begin{proposition}[Order $\nu = 12$, cf.~\cite{AnanchuenCaccetta1994}]\label{prop:order12}
-Let $G$ be a graph on $12$ vertices.
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item If $G$ is $4$-extendable, then $\dmin(G) \neq 8$.
-\item If $G$ is minimally $4$-extendable, then $\dmin(G) \le 9$.
-\end{enumerate}
-\end{proposition}
-
-\begin{proof}
-(i) Suppose $G$ is $4$-extendable with $\dmin(G) = 8$, so $\dmax(F) \le 3$ in $F = \ov{G}$ and some vertex $v$ satisfies $d_F(v) = 3$. Set $S = N_F[v]$ ($|S| = 4$) and $W = V \setminus S$ ($|W| = 8$). Since $\dmax(F[W]) \le 3$, Lemma~\ref{lem:tutte4-8}(ii) gives $\operatorname{PM}(G[W])$, so Lemma~\ref{lem:compl-pm}(i) gives $\operatorname{PM}(G[S])$. However, $v$ is isolated in $G[S]$, a contradiction.
-
-(ii) Suppose for contradiction that $G$ is minimally $4$-extendable on $12$ vertices with $\dmin(G) \ge 10$, so $\dmax(F) \le 1$. Pick any edge $uv \in E(G)$ and set $G' = G - uv$, so $F' = \ov{G'} = F + uv$. Then $\dmax(F') \le 2$, and $F'$ is triangle-free (any triangle in $F + uv$ contains at least two edges of $F$, which share a vertex, contradicting $\dmax(F) \le 1$). Therefore, by Lemma~\ref{lem:tutte4-8}(i), every $4$-set $T \subseteq V$ satisfies $\operatorname{PM}(G'[T])$, while any $8$-set $W \subseteq V$ satisfies $\operatorname{PM}(G'[W])$ by Lemma~\ref{lem:tutte4-8}(ii) since $\dmax(F'[W]) \le 2 \le 3$. By Lemma~\ref{lem:compl-pm}(ii), $G'$ is $4$-extendable, contradicting the minimality of $G$.
-\end{proof}
-
-For $\nu = 14$, we adapt the $6$-vertex edge-obstruction analysis of Gan and Huang~\cite[Lemma~5.9]{GanHuang2026} into a direct Tutte classification.
-
-\begin{lemma}\label{lem:obs6}
-Let $F$ be a graph with $\dmax(F) \le 3$ containing neither $K_4$ nor $K_{3,3}$. Let $u, v \in V(F)$ be distinct non-adjacent vertices, and suppose $S \subseteq V(F)$ is a $6$-set such that $\neg \operatorname{PM}(\ov{(F + uv)[S]})$. Then at least one of the following holds in $F$:
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item \textup{($K_4 - uv$)} there exist adjacent vertices $p, q \in V(F)$ such that both $u$ and $v$ are adjacent to both $p$ and $q$;
-\item \textup{(degree-$3$ open twins)} $d_F(u) = d_F(v) = 3$ and $N_F(u) = N_F(v)$;
-\item \textup{($K_{3,3} - uv$)} there exist disjoint $3$-sets $A, B \subseteq V(F)$ with $u \in A$, $v \in B$ such that every pair $(x, y) \in (A \times B) \setminus \{(u, v)\}$ is an edge of $F$.
-\end{enumerate}
-\end{lemma}
-
-\begin{proof}
-Set $X = (F + uv)[S]$. For every $x \in S$, $d_X(x) \le 3$ if $x \notin \{u, v\}$ and $d_X(x) \le 4$ if $x \in \{u, v\}$. Let $(T, \mathcal{C})$ be a Tutte partition of $\ov{X}$, so $|T| + 2 \le |\mathcal{C}| \le \sum_{c \in \mathcal{C}} |c| \le 6 - |T|$, whence $|T| \le 2$.
-
-\emph{Case $|T| = 0$.} By~\eqref{eq:tutte-deg} and $\dmax(X) \le 4$, every $c \in \mathcal{C}$ has $|c| \ge 6 - 0 - 4 = 2$, so $|c| \ge 3$ as $|c|$ is odd. Since $3|\mathcal{C}| \le 6$ and $|\mathcal{C}| \ge 2$, we have $|\mathcal{C}| = 2$, with both components $C_1, C_2$ of size $3$, forming $K_{3,3}$ in $X$. Because $F$ has no $K_{3,3}$, the added edge $uv$ must cross between $C_1$ and $C_2$, yielding~(iii).
-
-\emph{Case $|T| = 1$.} Here $|\mathcal{C}| = 3$ and $\sum_{c \in \mathcal{C}} |c| \le 5$. Letting $m_1$ be the number of singleton components and $m_3 = 3 - m_1$, we have $m_1 + 3m_3 \le 5$, forcing $m_1 \ge 2$. Pick two singletons $\{a\}, \{b\} \in \mathcal{C}$. By~\eqref{eq:tutte-deg}, $d_X(a) \ge 4$ and $d_X(b) \ge 4$, so $\{a, b\} = \{u, v\}$. Both $a$ and $b$ are adjacent in $X$ to the $3$-set $R = S \setminus (T \cup \{a, b\})$, and none of those edges is $uv$; thus $R \subseteq N_F(u)$ and $R \subseteq N_F(v)$. Since $\dmax(F) \le 3$, this forces $N_F(u) = N_F(v) = R$ and $d_F(u) = d_F(v) = 3$, yielding~(ii).
-
-\emph{Case $|T| = 2$.} Then $|\mathcal{C}| = 4$, so choosing one vertex from each odd component gives a $K_4$ on a $4$-set $Q \subseteq S$ in $X$. Because $F$ is $K_4$-free, we must have $u, v \in Q$. Writing $Q \setminus \{u, v\} = \{p, q\}$ yields~(i).
-\end{proof}
-
-\begin{proposition}[Order $\nu = 14$ upper bound]\label{prop:order14}
-Every minimally $4$-extendable graph $G$ on $14$ vertices satisfies $\dmin(G) \le 9$.
-\end{proposition}
-
-\begin{proof}
-Suppose for contradiction that $\dmin(G) \ge 10$, so $\dmax(F) \le 3$ in $F = \ov{G}$. For every $6$-set $S \subseteq V$, the $8$-set $W = V \setminus S$ satisfies $\operatorname{PM}(G[W])$ by Lemma~\ref{lem:tutte4-8}(ii), so $\operatorname{PM}(G[S])$ holds by Lemma~\ref{lem:compl-pm}(i). Consequently, $F$ contains neither $K_4$ (adding any $2$ vertices to a $K_4$ gives a $6$-set with an independent set of size $4$ in $G$) nor $K_{3,3}$ (giving a $6$-set with no $G$-edges between two $3$-sets).
-
-Let $\vec{E}(G) = \{(u, v) \in V^2 : uv \in E(G)\}$ be the set of ordered edges of $G$, so $|\vec{E}(G)| = \sum_{u \in V} d_G(u) \ge 14 \cdot 10 = 140$. For any $(u, v) \in \vec{E}(G)$, let $G' = G - uv$. Pick any $8$-set $W \subseteq V \setminus \{u\}$; then $G'[W] = G[W]$ has a perfect matching by Lemma~\ref{lem:tutte4-8}(ii). Since $G'$ is not $4$-extendable, Lemma~\ref{lem:compl-pm}(ii) yields a $6$-set $S$ with $\neg \operatorname{PM}(G'[S])$. Applying Lemma~\ref{lem:obs6} to $F + uv = \ov{G'}$ shows that $\vec{E}(G) \subseteq E_1 \cup E_2 \cup E_3$, where $E_1, E_2, E_3 \subseteq \vec{E}(G)$ correspond respectively to cases~(i), (ii), and~(iii) of Lemma~\ref{lem:obs6}.
-
-First observe that $|E(F)| = \frac{1}{2}\sum_{v \in V} d_F(v) \le \frac{1}{2}(14 \cdot 3) = 21$, and that any degree-$3$ vertex $u$ has at most one open twin in $F$: if $v_1 \neq v_2$ were distinct open twins of $u$, then $\{u, v_1, v_2\}$ and $N_F(u)$ would form a $K_{3,3}$ in $F$, a contradiction. Write $A_{\neq}^2 = \{(x, y) \in A^2 : x \neq y\}$. We bound each class:
-\begin{itemize}
-\item \emph{Bound on $|E_1|$:} Every $(u, v) \in E_1$ belongs to $(N_F(p) \cap N_F(q))_{\neq}^2$ for some edge $pq \in E(F)$. Since $q \in N_F(p)$ and $d_F(p) \le 3$, we have $|N_F(p) \cap N_F(q)| \le |N_F(p) \setminus \{q\}| \le 2$, so each edge $pq \in E(F)$ contributes at most $2 \cdot 1 = 2$ ordered pairs. Thus $|E_1| \le 2|E(F)| \le 42$.
-\item \emph{Bound on $|E_2|$:} By open-twin uniqueness, the first-coordinate projection $(u, v) \mapsto u$ is injective on $E_2$, so $|E_2| \le |V| = 14$.
-\item \emph{Bound on $|E_3|$:} For each $(u, v) \in E_3$, fix a witnessing pair $(A, B)$ with $u \in A$, $v \in B$, and write $A \setminus \{u\} = \{a, a'\}$. Both $a$ and $a'$ are adjacent in $F$ to all of $B$ (size $3$), so $\dmax(F) \le 3$ forces $N_F(a) = N_F(a') = B$ and $d_F(a) = d_F(a') = 3$. In particular, $(a, v) \in \vec{E}(F)$ is an ordered edge of $F$, and $a'$ is the unique open twin of $a$. Moreover, every $b \in B \setminus \{v\} = N_F(a) \setminus \{v\}$ (which is nonempty since $|B| = 3$) is adjacent to all of $A$, so $N_F(b) = A = \{u, a, a'\}$. Therefore the map $\phi : E_3 \to \vec{E}(F)$ defined by $\phi(u, v) = (a, v)$ is injective: from $(a, v)$ we recover $a'$ as the unique open twin of $a$, pick any $b \in N_F(a) \setminus \{v\}$, and recover $u$ as the unique element of $N_F(b) \setminus \{a, a'\}$. Hence $|E_3| \le |\vec{E}(F)| = 2|E(F)| \le 42$.
-\end{itemize}
-Summing gives $140 \le |\vec{E}(G)| \le |E_1| + |E_2| + |E_3| \le 42 + 14 + 42 = 98$, a contradiction.
-\end{proof}
-
-\section{Order \texorpdfstring{$\nu = 16$}{v = 16}, Part I: Hitting Lemma and Closure Elimination}\label{sec:order16-closure}
-
-We now prove the $10$-vertex hitting lemma that drives both the exclusion of $\dmin(G) = 8$ at $\nu = 14$ and Stage~1 of the proof at $\nu = 16$.
-
-\begin{lemma}[$10$-vertex hitting lemma]\label{lem:hitting10}
-Every $10$-vertex graph $H$ with $\dmax(H) \le 5$ contains an $8$-vertex induced subgraph $H[S]$ that is $\Bbad$-free (i.e., contains no $K_5$, no $K_3 \vee 3K_1$, and no $K_{3,5}$).
-\end{lemma}
-
-\begin{proof}
-Observe first that in any graph containing $K_3 \vee 3K_1$ or $K_{3,5}$, the three vertices of the $K_3$ of $K_3 \vee 3K_1$, or of the $3$-side of $K_{3,5}$, all have degree at least $5$. We split into four cases.
-
-\emph{Case 1: $H$ contains a $K_5$ on a $5$-set $Q$.} Let $R = V(H) \setminus Q$ ($|R| = 5$).
-\begin{itemize}
-\item \emph{Subcase 1a:} Some $z \in R$ is adjacent to all five vertices of $Q$. Then every $q \in Q$ has $N_H(q) = (Q \setminus \{q\}) \cup \{z\}$ (since $d_H(q) \le 5$), so there are no edges between $Q$ and $R \setminus \{z\}$. Pick any $x \in Q$ and set $S = V(H) \setminus \{x, z\}$. Then $H[S]$ is the disjoint union of $H[Q \setminus \{x\}]$ (on $4$ vertices) and $H[R \setminus \{z\}]$ (on $4$ vertices), so $\dmax(H[S]) \le 3$. Every member of $\Bbad$ has a vertex of degree at least $4$, so $H[S]$ is $\Bbad$-free.
-\item \emph{Subcase 1b:} No vertex of $R$ is adjacent to all of $Q$. Every $q \in Q$ has four neighbors in $Q$, hence $|N_H(q) \cap R| \le 1$. Double counting edges between $Q$ and $R$ gives $\sum_{r \in R} |N_H(r) \cap Q| = \sum_{q \in Q} |N_H(q) \cap R| \le 5$. Pick any $x \in Q$ and pick $y \in R$ maximizing $|N_H(y) \cap Q|$; set $Q' = Q \setminus \{x\}$, $R' = R \setminus \{y\}$, and $S = Q' \cup R'$ ($|S| = 8$). Every $r \in R'$ satisfies $2|N_H(r) \cap Q| \le |N_H(r) \cap Q| + |N_H(y) \cap Q| \le 5$, so $|N_H(r) \cap Q| \le 2$; also every $q \in Q'$ has $d_{H[S]}(q) \le 3 + 1 = 4$.
-
-Suppose for contradiction that $H[S]$ contains a member of $\Bbad$. If $H[S]$ contains a $K_5$ on $K \subseteq Q' \cup R'$, then $|K \cap Q'| + |K \cap R'| = 5$ with both terms at most $4$: if $|K \cap R'| = 1$, its unique vertex $r \in R'$ has four neighbors in $Q' \subseteq Q$, contradicting $|N_H(r) \cap Q| \le 2$; otherwise $|K \cap Q'| \ge 1$ and $|K \cap R'| \ge 2$, so a vertex $q \in K \cap Q'$ has at least two neighbors in $R' \subseteq R$, contradicting $|N_H(q) \cap R| \le 1$. If instead $H[S]$ contains $K_3 \vee 3K_1$ or $K_{3,5}$, then $H[S]$ has a $3$-set $A$ of vertices of degree $5$ in $H[S]$. Since $d_{H[S]}(q) \le 4$ for all $q \in Q'$, we must have $A \subseteq R'$. Each $a \in A$ has at most $|R' \setminus \{a\}| = 3$ neighbors in $R'$, hence at least $2$ neighbors in $Q' \subseteq Q$. Summing over $a \in A$ gives $\sum_{r \in R} |N_H(r) \cap Q| \ge 3 \cdot 2 = 6 > 5$, a contradiction.
-\end{itemize}
-
-\emph{Case 2: $H$ is $K_5$-free and contains $K_3 \vee 3K_1$ on $A \cup B$ ($|A| = |B| = 3$).} Set $R = V(H) \setminus (A \cup B)$ ($|R| = 4$). Since $\dmax(H) \le 5$, every $a \in A$ has $N_H(a) = (A \setminus \{a\}) \cup B$, so there are no edges between $A$ and $R$. Pick $x \in A$ and $y \in B$, and set $S = V(H) \setminus \{x, y\}$, $A' = A \setminus \{x\}$, $B' = B \setminus \{y\}$. Every vertex $u \in A' \cup B'$ is adjacent to $x \notin S$, so $d_{H[S]}(u) \le 4$.
-
-Suppose $H[S]$ contains a member of $\Bbad$. Since $H$ is $K_5$-free, $H[S]$ contains either $K_3 \vee 3K_1$ or $K_{3,5}$ on disjoint sets $A_2, B_2 \subseteq S$ with $|A_2| = 3$. Every vertex of $A_2$ has degree $5$ in $H[S]$, forcing $A_2 \subseteq R$.
-\begin{itemize}
-\item If $(A_2, B_2)$ forms $K_3 \vee 3K_1$ ($|B_2| = 3$), then $B_2$ has edges to $A_2 \subseteq R$ and thus $B_2 \cap A = \emptyset$, so $B_2 \subseteq (R \setminus A_2) \cup B'$. Since $|R \setminus A_2| = 1 < 3 = |B_2|$, there exists $b \in B_2 \cap B'$. Then $b$ is adjacent in $H$ to all three vertices of $A$ and all three vertices of $A_2 \subseteq R$, giving $d_H(b) \ge 6 > 5$, a contradiction.
-\item If $(A_2, B_2)$ forms $K_{3,5}$ ($|B_2| = 5$), then $B_2 = S \setminus A_2 \supseteq A'$. Picking $r \in A_2 \subseteq R$ and $a \in A' \subseteq A$ gives an edge between $R$ and $A$, a contradiction.
-\end{itemize}
-
-\emph{Case 3: $H$ has no $K_5$ and no $K_3 \vee 3K_1$, and contains $K_{3,5}$ on $A \cup B$ ($|A| = 3, |B| = 5$).} Every $a \in A$ has $N_H(a) = B$. Pick $x \in A$ and $y \in B$, and set $S = V(H) \setminus \{x, y\}$. Suppose $H[S]$ contains a member of $\Bbad$; by assumption it must contain $K_{3,5}$ on $A_2 \cup B_2 = S$ ($|A_2| = 3, |B_2| = 5$). Every $a \in A \setminus \{x\}$ loses its neighbor $y \in B$, so $d_{H[S]}(a) \le 4$ and hence $A \setminus \{x\} \subseteq B_2$. Pick $a \in A \setminus \{x\}$ and $u \in A_2$; since $ua \in E(H)$, we have $u \in N_H(a) = B$. Thus $u$ is adjacent in $H$ to $x \in A$ (note $x \notin S$, so $x \notin B_2$) as well as to all five vertices of $B_2$, giving $d_H(u) \ge 6 > 5$, a contradiction.
-
-\emph{Case 4: $H$ is already $\Bbad$-free.} Any $8$-set $S \subseteq V(H)$ works.
-\end{proof}
-
-Deleting an arbitrary vertex from an $11$-vertex graph reduces immediately to Lemma~\ref{lem:hitting10}.
-
-\begin{corollary}\label{cor:hitting11}
-Every $11$-vertex graph $H$ with $\dmax(H) \le 5$ contains an $8$-vertex induced subgraph that is $\Bbad$-free.
-\end{corollary}
-
-As a first application of Lemma~\ref{lem:hitting10}, we give a direct proof that $\dmin(G) = 8$ cannot occur at $\nu = 14$ even without assuming minimality (for minimally $4$-extendable graphs this also follows from Ananchuen and Caccetta~\cite{AnanchuenCaccetta1997}).
-
-\begin{proposition}[No $\dmin(G) = 8$ at $\nu = 14$]\label{prop:order14-not8}
-No $4$-extendable graph $G$ on $14$ vertices satisfies $\dmin(G) = 8$.
-\end{proposition}
-
-\begin{proof}
-Suppose for contradiction that $G$ is $4$-extendable on $14$ vertices with $\dmin(G) = 8$, so $F = \ov{G}$ has $\dmax(F) \le 5$ and some vertex $v$ satisfies $d_F(v) = 5$. By Lemma~\ref{lem:compl-pm}(i), if a $6$-set $T \subseteq V$ has $\neg \operatorname{PM}(G[T])$, then $\neg \operatorname{PM}(G[V \setminus T])$ on the $8$-set $V \setminus T$.
-
-First, $F$ is $K_4$-free: if $F$ contained a $K_4$ on $Q$, then Lemma~\ref{lem:hitting10} applied to $F[V \setminus Q]$ (order $10$, maximum degree at most $5$) would give a $\Bbad$-free $8$-set $W \subseteq V \setminus Q$; Corollary~\ref{cor:tutte8-5} would yield $\operatorname{PM}(G[W])$, whence $\operatorname{PM}(G[V \setminus W])$, impossible since $V \setminus W$ has size $6$ and contains the $4$-element independent set $Q$ of $G$. Since both $K_5$ and $K_3 \vee 3K_1$ contain a $K_4$, it follows that $F$ has no $K_5$ and no $K_3 \vee 3K_1$. Hence by Corollary~\ref{cor:tutte8-5}, every $8$-set $U \subseteq V$ with $\neg \operatorname{PM}(G[U])$ must span a $K_{3,5}$ in $F[U]$.
-
-Set $S_0 = N_F[v]$ ($|S_0| = 6$). Since $v$ is isolated in $G[S_0]$, we have $\neg \operatorname{PM}(G[S_0])$, so $\neg \operatorname{PM}(G[V \setminus S_0])$, and hence $F[V \setminus S_0]$ spans a $K_{3,5}$ on $A \cup B = V \setminus S_0$ ($|A| = 3$, $|B| = 5$). Pick two distinct vertices $b_1, b_2 \in B$, and set $T = A \cup (B \setminus \{b_1, b_2\})$ ($|T| = 6$). In $G[T]$ there are no edges between the odd-sized sets $A$ and $B \setminus \{b_1, b_2\}$, so $\neg \operatorname{PM}(G[T])$ and therefore $\neg \operatorname{PM}(G[V \setminus T])$. Thus $F[V \setminus T]$ also spans a $K_{3,5}$ on $A_2 \cup B_2 = V \setminus T$ ($|A_2| = 3$, $|B_2| = 5$). Every vertex of $V \setminus T$ has at least $3$ neighbors in $F[V \setminus T]$. In particular, $b_1 \in V \setminus T$ has at least $3$ neighbors in $V \setminus T$ and is also adjacent in $F$ to all $3$ vertices of $A \subseteq T$, giving $d_F(b_1) \ge 6 > 5$, a contradiction.
-\end{proof}
-
-We now prove Stage~1 for $\nu = 16$.
-
-\begin{theorem}[Closure elimination at $\nu = 16$]\label{thm:closure16}
-Let $G$ be a minimally $4$-extendable graph on $16$ vertices with $\dmin(G) \ge 10$, and let $F = \ov{G}$. Then $F$ is $\Bbad$-free (that is, $F$ contains no $K_5$, no $K_3 \vee 3K_1$, and no $K_{3,5}$).
-\end{theorem}
-
-\begin{proof}
-Since $\dmin(G) \ge 10$, we have $\dmax(F) \le 5$. By Corollary~\ref{cor:tutte8-5}, an $8$-set $S \subseteq V$ satisfies $\neg \operatorname{PM}(G[S])$ if and only if $F[S]$ contains $\Bbad$. Moreover, by Lemma~\ref{lem:compl-pm}(i), for every $8$-set $S \subseteq V$,
-\begin{equation}\label{eq:closure}
-\neg \operatorname{PM}(G[S]) \implies \neg \operatorname{PM}(G[V \setminus S]).
-\end{equation}
-
-\emph{Step 1: $F$ contains no $K_5$.} Suppose $F$ contains a $K_5$ on $Q$ ($|Q| = 5$). By Corollary~\ref{cor:hitting11} applied to $F[V \setminus Q]$ (order $11$, maximum degree at most $5$), there is an $8$-set $W \subseteq V \setminus Q$ such that $F[W]$ is $\Bbad$-free. Then $Q \subseteq V \setminus W$, so $F[V \setminus W]$ contains $K_5$, giving $\neg \operatorname{PM}(G[V \setminus W])$ by Corollary~\ref{cor:tutte8-5}. By~\eqref{eq:closure}, $\neg \operatorname{PM}(G[W])$, so $F[W]$ contains $\Bbad$, a contradiction.
-
-\emph{Step 2: $F$ contains no $K_3 \vee 3K_1$.} Suppose $F$ contains $K_3 \vee 3K_1$ on $A \cup B$ ($|A| = |B| = 3$). Applying Lemma~\ref{lem:hitting10} to $F[V \setminus (A \cup B)]$ (order $10$, maximum degree at most $5$) yields an $8$-set $W \subseteq V \setminus (A \cup B)$ with $F[W]$ $\Bbad$-free. Since $A \cup B \subseteq V \setminus W$, Corollary~\ref{cor:tutte8-5} gives $\neg \operatorname{PM}(G[V \setminus W])$, whence~\eqref{eq:closure} gives $\neg \operatorname{PM}(G[W])$, contradicting that $F[W]$ is $\Bbad$-free.
-
-\emph{Step 3: $F$ contains no $K_{3,5}$.} Suppose $F$ contains $K_{3,5}$ on $X_1 = A_1 \cup B_1$ ($|A_1| = 3, |B_1| = 5$). Then $\neg \operatorname{PM}(G[X_1])$, so~\eqref{eq:closure} and Corollary~\ref{cor:tutte8-5} imply that $F[X_2]$ contains $\Bbad$, where $X_2 = V \setminus X_1$. By Steps~1 and~2, $F$ has no $K_5$ and no $K_3 \vee 3K_1$, so $F[X_2]$ must contain a $K_{3,5}$ on $A_2 \cup B_2 = X_2$ ($|A_2| = 3, |B_2| = 5$).
-
-Pick $a_1 \in A_1$ and $a_2 \in A_2$. Since $\dmax(F) \le 5$, we have $N_F(a_1) = B_1$ and $N_F(a_2) = B_2$. In particular:
-\begin{itemize}
-\item $N_F(a_1) \cap N_F(a_2) = B_1 \cap B_2 = \emptyset$ (so $a_1$ and $a_2$ have \emph{no common neighbor} in $F$), and
-\item $a_2 \notin B_1 = N_F(a_1)$, so $a_1 a_2 \in E(G)$.
-\end{itemize}
-Let $G' = G - a_1 a_2$, so $F' = \ov{G'} = F + a_1 a_2$ has $\dmax(F') \le 6$. We claim that $\operatorname{PM}(G'[S]) \iff \operatorname{PM}(G[S])$ for every $8$-set $S \subseteq V$. The implication $\operatorname{PM}(G'[S]) \implies \operatorname{PM}(G[S])$ is trivial since $G' \subseteq G$. Conversely, suppose $\operatorname{PM}(G[S])$ holds (so $F[S]$ is $\Bbad$-free) while $\neg \operatorname{PM}(G'[S])$. By Theorem~\ref{thm:tutte8}, $F'[S] = (F + a_1 a_2)[S]$ contains one of the five subgraphs $K_5$, $K_3 \vee 3K_1$, $K_{3,5}$, $K_2 \vee 5K_1$, or $K_1 \vee K_{3,3}$. We rule out each:
-\begin{enumerate}[label=\arabic*.]
-\item \emph{$K_5$ in $F'[S]$:} Since $F$ is $K_5$-free, both $a_1$ and $a_2$ belong to the $K_5$; any of the remaining three vertices is a common neighbor of $a_1$ and $a_2$ in $F$, impossible.
-\item \emph{$K_3 \vee 3K_1$ on $A \cup B$ in $F'[S]$:} Since $F$ has no $K_3 \vee 3K_1$, the edge $a_1 a_2$ lies either inside $A$ (then any $b \in B$ is a common neighbor of $a_1, a_2$ in $F$) or between $A$ and $B$ (say $a_1 \in A, a_2 \in B$; then any $w \in A \setminus \{a_1\}$ is a common neighbor of $a_1, a_2$ in $F$), impossible.
-\item \emph{$K_{3,5}$ on $A \cup B$ in $F'[S]$ ($|A|=3, |B|=5$):} Since $F[S]$ is $\Bbad$-free, $F[S]$ has no $K_{3,5}$, so $a_1 a_2$ must cross between $A$ and $B$. By symmetry suppose $a_1 \in A$ and $a_2 \in B$. Pick any $w \in A \setminus \{a_1\}$. Then $w a_2 \in E(F)$, so $w \in N_F(a_2) = B_2$, which implies $w$ is adjacent in $F$ to all three vertices of $A_2$. Meanwhile, $a_1$ is adjacent in $F$ to every vertex of $B \setminus \{a_2\}$, so $B \setminus \{a_2\} \subseteq N_F(a_1) = B_1$, which is disjoint from $A_2 \subseteq X_2$. Since $w$ is also adjacent in $F$ to all four vertices of $B \setminus \{a_2\}$, we obtain $d_F(w) \ge |A_2| + |B \setminus \{a_2\}| = 3 + 4 = 7 > 5$, impossible.
-\item \emph{$K_2 \vee 5K_1$ on $A \cup B$ in $F'[S]$ ($|A|=2, |B|=5$):} Both vertices of $A$ have degree $6$ in $F'$, forcing $A = \{a_1, a_2\}$ since $\dmax(F) \le 5$; then every $b \in B$ is a common neighbor of $a_1$ and $a_2$ in $F$, impossible.
-\item \emph{$K_1 \vee K_{3,3}$ with hub $z$ and bipartition $(A, B)$ in $F'[S]$:} Since $d_{F'}(z) \ge 6$, we have $z \in \{a_1, a_2\}$, say $z = a_1$. Because $d_F(a_1) \le 5 < 6 = |A \cup B|$, the vertex $a_2$ must lie in $A \cup B$, say $a_2 \in A$. Then every $b \in B$ is adjacent in $F$ to both $a_1$ and $a_2$, impossible.
-\end{enumerate}
-Hence $\operatorname{PM}(G'[S]) \iff \operatorname{PM}(G[S])$ for every $8$-set $S \subseteq V$. By Lemma~\ref{lem:compl-pm}(iii), $G'$ is $4$-extendable, contradicting the minimality of $G$.
-\end{proof}
-
-\section{Order \texorpdfstring{$\nu = 16$}{v = 16}, Part II: Obstruction Counting and Global Charging}\label{sec:order16-count}
-
-Throughout this section, $F = \ov{G}$ is a graph on $16$ vertices with $\dmax(F) \le 5$ that is $\Bbad$-free. To handle Pattern~5 cleanly, we introduce a directed relation: write $\mathrm{P5}(x, y)$ if $x \neq y$, $d_F(x) = 5$, $xy \notin E(F)$, and $N_F(x)$ partitions into disjoint sets $X$ ($|X| = 2$) and $Y$ ($|Y| = 3$) such that $X$ is completely joined to $Y$ in $F$ and $y$ is adjacent in $F$ to every vertex of $Y$.
-
-\begin{lemma}[Obstructed-edge classification at $\nu = 16$]\label{lem:obs8}
-Suppose $\dmax(F) \le 5$ and $F$ is $\Bbad$-free. Let $uv \in E(G)$ (so $u \neq v$ and $uv \notin E(F)$), and suppose $S \subseteq V$ is an $8$-set with $\neg \operatorname{PM}(\ov{(F + uv)[S]})$. Then $(u, v)$ satisfies at least one of the following six patterns in $F$:
-\begin{enumerate}[label=\textbf{P\arabic*.}, leftmargin=*]
-\item \textup{($K_5 - uv$)} There is a triangle $\{a, b, c\}$ in $F$ whose three vertices are common neighbors of $u$ and $v$ in $F$.
-\item[\textbf{P2a.}] \textup{($K_3 \vee 3K_1$ with $uv$ in the $3$-clique)} There exists $a \in V$ with $d_F(a) = 5$ and $u, v \in N_F(a)$ such that both $u$ and $v$ are adjacent in $F$ to all three vertices of $N_F(a) \setminus \{u, v\}$.
-\item[\textbf{P2b.}] \textup{($K_3 \vee 3K_1$ with $uv$ crossing)} There exists a closed twin pair $\{a_1, a_2\}$ of degree-$5$ vertices in $F$ with $u, v \in N_F(a_1) \setminus \{a_2\}$ such that at least one of $u, v$ is adjacent in $F$ to both remaining vertices of $N_F(a_1) \setminus \{a_2, u, v\}$.
-\item[\textbf{P3.}] \textup{($K_{3,5} - uv$)} There exists an open twin pair $\{a_1, a_2\}$ of degree-$5$ vertices in $F$ such that either $v \in N_F(a_1)$ and $u$ is adjacent in $F$ to all four vertices of $N_F(a_1) \setminus \{v\}$, or the same holds with $u$ and $v$ swapped.
-\item[\textbf{P4.}] \textup{($K_2 \vee 5K_1$)} $d_F(u) = d_F(v) = 5$ and $N_F(u) = N_F(v)$ (so $u, v$ are degree-$5$ open twins).
-\item[\textbf{P5.}] \textup{($K_1 \vee K_{3,3}$)} Either $\mathrm{P5}(u, v)$ or $\mathrm{P5}(v, u)$ holds.
-\end{enumerate}
-\end{lemma}
-
-\begin{proof}
-Since $\dmax(F + uv) \le 6$, Theorem~\ref{thm:tutte8} shows that $(F + uv)[S]$ contains one of $K_5$, $K_3 \vee 3K_1$, $K_{3,5}$, $K_2 \vee 5K_1$, or $K_1 \vee K_{3,3}$.
-\begin{itemize}
-\item \emph{$K_5$ on $K$:} Since $F$ is $K_5$-free, $u, v \in K$, and $K \setminus \{u, v\}$ gives \textbf{P1}.
-\item \emph{$K_3 \vee 3K_1$ on $A \cup B$ ($|A|=|B|=3$):} Since $F$ has no $K_3 \vee 3K_1$, the edge $uv$ lies either inside $A$ or between $A$ and $B$. If $u, v \in A$, let $A = \{a, u, v\}$; then $a$ is adjacent in $F$ to $\{u, v\} \cup B$ (size $5$), forcing $d_F(a) = 5$ and $N_F(a) = \{u, v\} \cup B$, which gives \textbf{P2a}. If $uv$ crosses between $A$ and $B$, say $x \in A$ and $y \in B$ with $\{x, y\} = \{u, v\}$, write $A \setminus \{x\} = \{a_1, a_2\}$. Then $a_1 a_2 \in E(F)$, and both $a_1, a_2$ are adjacent in $F$ to $\{x\} \cup B$ (size $4$) plus each other, forcing $d_F(a_1) = d_F(a_2) = 5$ and $N_F[a_1] = N_F[a_2] = \{a_1, a_2, x\} \cup B$. Moreover $u, v \in \{x\} \cup B = N_F(a_1) \setminus \{a_2\}$, and $x$ is adjacent in $F$ to all of $B \setminus \{y\} = N_F(a_1) \setminus \{a_2, u, v\}$, giving \textbf{P2b}.
-\item \emph{$K_{3,5}$ on $A \cup B$ ($|A|=3, |B|=5$):} Since $F$ has no $K_{3,5}$, $uv$ crosses between $A$ and $B$, say $x \in A$, $y \in B$ with $\{x, y\} = \{u, v\}$. Write $A \setminus \{x\} = \{a_1, a_2\}$. Both $a_1, a_2$ are adjacent in $F$ to all of $B$, so $\dmax(F) \le 5$ forces $d_F(a_1) = d_F(a_2) = 5$ and $N_F(a_1) = N_F(a_2) = B$. Also $y \in B$ and $x$ is adjacent in $F$ to $B \setminus \{y\}$, giving \textbf{P3}.
-\item \emph{$K_2 \vee 5K_1$ on $A \cup B$ ($|A|=2, |B|=5$):} Both vertices of $A$ have degree $6$ in $F + uv$, forcing $A = \{u, v\}$ since $\dmax(F) \le 5$. Both $u$ and $v$ are adjacent in $F$ to all five vertices of $B$, forcing $d_F(u) = d_F(v) = 5$ and $N_F(u) = N_F(v) = B$, which is \textbf{P4}.
-\item \emph{$K_1 \vee K_{3,3}$ with hub $z$ and bipartition $(A, B)$:} Since $d_{F + uv}(z) \ge 6$ and $\dmax(F) \le 5$, we have $z \in \{u, v\}$; let $\{x, y\} = \{u, v\}$ with $z = x$. Because $|A \cup B| = 6 > d_F(x)$, we must have $y \in A \cup B$. By symmetry assume $y \in A$, and set $X = A \setminus \{y\}$ ($|X| = 2$) and $Y = B$ ($|Y| = 3$). Then $x$ is adjacent in $F$ to $X \cup Y$ (size $5$), forcing $d_F(x) = 5$ and $N_F(x) = X \cup Y$; $X$ is complete to $Y$ in $F$, and $y$ is complete to $Y$ in $F$. Thus $\mathrm{P5}(x, y)$ holds, giving \textbf{P5}. \qedhere
-\end{itemize}
-\end{proof}
-
-We now bound the six pattern classes in three lemmas.
-
-\begin{lemma}[Local bound for \textbf{P1} and \textbf{P2a}]\label{lem:local12a}
-For a fixed vertex $a \in V$ with $d_F(a) \le 5$, define two subsets of ordered edges of $G$ inside $N_F(a)$:
-\begin{align*}
-S_1(a) &= \bigl\{(p, q) \in \vec{E}(G) : p, q \in N_F(a),\; \exists b, c \in N_F(a) \text{ with } bc \in E(F) \\
-       &\qquad\qquad\qquad\qquad\qquad\qquad \text{and } \{p, q\} \text{ complete to } \{b, c\} \text{ in } F\bigr\}, \\
-S_{2a}(a) &= \bigl\{(p, q) \in \vec{E}(G) \setminus S_1(a) : d_F(a) = 5,\; p, q \in N_F(a), \\
-          &\qquad\qquad\qquad\qquad\qquad\qquad \{p, q\} \text{ complete to } N_F(a) \setminus \{p, q\} \text{ in } F\bigr\}.
-\end{align*}
-Then $|S_1(a)| + 3|S_{2a}(a)| \le 6$.
-\end{lemma}
-
-\begin{proof}
-Let $N = N_F(a)$, so $|N| \le 5$.
-
-\emph{Case 1: $S_{2a}(a) \neq \emptyset$.} Pick $(u, v) \in S_{2a}(a)$, so $|N| = 5$, $uv \notin E(F)$, and $B = N \setminus \{u, v\}$ ($|B| = 3$) is completely joined to $\{u, v\}$ in $F$. Then $B$ must be an independent set in $F$, for any edge $bc$ inside $B$ would place $(u, v) \in S_1(a)$, contradicting $(u, v) \in S_{2a}(a)$. Thus $F[N]$ is bipartite with parts $\{u, v\}$ and $B$, so $F[N]$ is triangle-free. In particular $S_1(a) = \emptyset$, since any $(x, y) \in S_1(a)$ requires a triangle $\{x, b, c\}$ in $F[N]$. Moreover, for any $(x, y) \in S_{2a}(a)$, neither $x$ nor $y$ can belong to $B$: if $x \in B$, then the three vertices of $N \setminus \{x, y\}$ are all adjacent to $x$ in $F[N]$, hence must be contained in $\{u, v\}$ (since $B$ is independent), contradicting $3 \le 2$. Therefore $S_{2a}(a) \subseteq \{(u, v), (v, u)\}$, giving $|S_1(a)| + 3|S_{2a}(a)| \le 0 + 3 \cdot 2 = 6$.
-
-\emph{Case 2: $S_{2a}(a) = \emptyset$.} We must show $|S_1(a)| \le 6$. Suppose for contradiction that $|S_1(a)| \ge 7$, and pick $(u, v) \in S_1(a)$ with witnesses $b, c \in N$. Set $Q = \{u, v, b, c\} \subseteq N$; the vertices $u, v, b, c$ are distinct because $uv \notin E(F)$ while $bc, ub, uc, vb, vc \in E(F)$. Thus $|Q| = 4$ and $F[Q] \cong K_4 - uv$, so the only non-adjacent pair in $F[Q]$ is $\{u, v\}$. If $|N| = 4$, then $N = Q$ and $S_1(a) \subseteq \{(u, v), (v, u)\}$, contradicting $|S_1(a)| \ge 7$.
-
-Hence $|N| = 5$; write $N = Q \cup \{w\}$. Inside the $20$ ordered distinct pairs of $N$, the sets $S_1(a)$ and $\vec{E}(F[N])$ are disjoint (since $S_1(a) \subseteq \vec{E}(G)$). The subgraph $F[Q]$ contributes $10$ ordered edges to $\vec{E}(F[N])$, and $w$ contributes $2|N_F(w) \cap Q|$ more, so
-\[
-7 + 10 + 2|N_F(w) \cap Q| \le |S_1(a)| + |\vec{E}(F[N])| \le 20,
-\]
-forcing $|N_F(w) \cap Q| \le 1$. Thus $w$ has degree at most $1$ in $F[N]$, whereas every coordinate of a pair in $S_1(a)$ has degree at least $2$ in $F[N]$. Consequently $w$ cannot appear in any pair of $S_1(a)$, so $S_1(a) \subseteq Q \times Q$, which forces $S_1(a) \subseteq \{(u, v), (v, u)\}$ and $|S_1(a)| \le 2$, contradicting $|S_1(a)| \ge 7$.
-\end{proof}
-
-\begin{lemma}[Uniqueness of directed \textbf{P5} target]\label{lem:p5-uniq}
-Suppose $\dmax(F) \le 5$ and $F$ is $\Bbad$-free. For each $x \in V$, there is at most one $y \in V$ such that $\mathrm{P5}(x, y)$ holds.
-\end{lemma}
-
-\begin{proof}
-Suppose $\mathrm{P5}(x, y_1)$ and $\mathrm{P5}(x, y_2)$ both hold, with partitions $N_F(x) = X_1 \cup Y_1 = X_2 \cup Y_2$ where $|X_i| = 2$, $|Y_i| = 3$, $X_i$ is complete to $Y_i$, and $y_i$ is complete to $Y_i$ ($i = 1, 2$).
-
-First, $X_1$ is an independent set in $F$: if the two vertices of $X_1$ were adjacent, then $\{x\} \cup X_1$ (a $K_3$) and $Y_1$ (size $3$) would form a $K_3 \vee 3K_1$ in $F$, contradicting that $F$ is $\Bbad$-free. Second, every $w \in Y_1$ is adjacent to both $x$ and $y_1$ (and $x, y_1 \notin N_F(x)$ since $x y_1 \notin E(F)$), so $|N_F(w) \cap N_F(x)| \le d_F(w) - 2 \le 3$.
-
-We claim $X_1 = X_2$. Suppose not. If $X_1 \cap X_2 = \emptyset$, then since $Y_1, Y_2 \subseteq N_F(x)$ have size $3$ inside a $5$-set, there exists $w \in Y_1 \cap Y_2$; then $X_1 \cup X_2 \subseteq N_F(w) \cap N_F(x)$ has size $4$, contradicting $|N_F(w) \cap N_F(x)| \le 3$. Otherwise pick $a \in X_1 \cap X_2$ and $b \in X_1 \setminus X_2$; then $b \in N_F(x) \setminus X_2 = Y_2$, so $a \in X_2$ and $b \in Y_2$ are adjacent in $F$, contradicting that $X_1$ is independent.
-
-Hence $X_1 = X_2$, and therefore $Y_1 = N_F(x) \setminus X_1 = Y_2$. If $y_1 \neq y_2$, then $T = \{x, y_1, y_2\}$ is disjoint from $N_F(x) = X_1 \cup Y_1$, and $Y_1$ (size $3$) is completely joined in $F$ to $T \cup X_1$ (size $5$), forming a $K_{3,5}$ in $F$, a contradiction. Thus $y_1 = y_2$.
-\end{proof}
-
-\begin{lemma}[Twin-set bounds for \textbf{P4}, \textbf{P3}, and \textbf{P2b}]\label{lem:twins}
-Suppose $|V| = 16$, $\dmax(F) \le 5$, and $F$ is $\Bbad$-free. Define
-\begin{align*}
-O &= \{a \in V : d_F(a) = 5 \text{ and } \exists a' \neq a \text{ with } d_F(a') = 5,\; N_F(a) = N_F(a')\}, \\
-C &= \{a \in V : d_F(a) = 5 \text{ and } \exists a' \in N_F(a) \text{ with } d_F(a') = 5,\; N_F[a] = N_F[a']\}.
-\end{align*}
-Let $E_4, E_3, E_{2b} \subseteq \vec{E}(G)$ be the sets of ordered edges of $G$ satisfying \textbf{P4}, \textbf{P3}, and \textbf{P2b}, respectively. Then:
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item $O \cap C = \emptyset$, so $|O| + |C| \le 16$.
-\item Every $a \in O$ has a unique open twin, and every $a \in C$ has a unique closed twin.
-\item $|E_4| \le |O|$, $|E_3| \le 3|O|$, and $|E_{2b}| \le 2|C|$.
-\end{enumerate}
-\end{lemma}
-
-\begin{proof}
-(i) Suppose $a \in O \cap C$, with open twin $a_1 \neq a$ and closed twin $a_2 \in N_F(a)$. Since $a_2 \in N_F(a) = N_F(a_1)$, we have $a_1 \in N_F(a_2) \subseteq N_F[a_2] = N_F[a]$; since $a_1 \neq a$, this gives $a_1 \in N_F(a) = N_F(a_1)$, a contradiction.
-
-(ii) If $a \in O$ had two distinct open twins $a_1, a_2$, then $\{a, a_1, a_2\}$ and $N_F(a)$ would form $K_{3,5}$ in $F$. If $a \in C$ had two distinct closed twins $a_1, a_2$, then $a_2 \in N_F(a) \subseteq N_F[a_1]$ gives $a_1 a_2 \in E(F)$, so $\{a, a_1, a_2\}$ (a $K_3$) and $N_F(a) \setminus \{a_1, a_2\}$ (size $3$) would form $K_3 \vee 3K_1$ in $F$. Both contradict $\Bbad$-freeness.
-
-(iii) \emph{Bound on $|E_4|$:} For every $(u, v) \in E_4$, we have $u \in O$ and $v$ is the unique open twin of $u$ by~(ii). Thus $(u, v) \mapsto u$ is an injection $E_4 \to O$, giving $|E_4| \le |O|$.
-
-\emph{Bound on $|E_3|$:} Write $\operatorname{swap}(A) = \{(v, u) : (u, v) \in A\}$. Let $E_3^{\mathrm{dir}}$ be the set of $(u, v) \in \vec{E}(G)$ for which there exists an open twin pair $\{a_1, a_2\}$ of degree-$5$ vertices with $v \in N_F(a_1)$ and $N_F(a_1) \setminus \{v\} \subseteq N_F(u)$; then $E_3 \subseteq E_3^{\mathrm{dir}} \cup \operatorname{swap}(E_3^{\mathrm{dir}})$, so $|E_3| \le 2|E_3^{\mathrm{dir}}|$. For each $a \in O$, let $T_3(a) \subseteq E_3^{\mathrm{dir}}$ be the subset of pairs $(u, v)$ with $v \in N_F(a)$ and $N_F(a) \setminus \{v\} \subseteq N_F(u)$. Each $(u, v) \in E_3^{\mathrm{dir}}$ belongs to $T_3(a_1)$ and $T_3(a_2)$ for its witnessing open twin pair $\{a_1, a_2\} \subseteq O$, so $2|E_3^{\mathrm{dir}}| \le \sum_{a \in O} |T_3(a)|$. We claim $|T_3(a)| \le 3$ for every $a \in O$.
-
-Fix $a \in O$ with open twin $a'$, set $B = N_F(a)$ ($|B| = 5$), and let $U = \{u : \exists v,\; (u, v) \in T_3(a)\}$. First, $(u, v) \mapsto u$ is injective on $T_3(a)$: if $(u, v_1), (u, v_2) \in T_3(a)$ with $v_1 \neq v_2$, then $v_2 \in B \setminus \{v_1\} \subseteq N_F(u)$, contradicting $uv_2 \in E(G)$. Hence $|T_3(a)| = |U|$. Second, $a, a' \notin U$ because any $(u, v) \in T_3(a)$ has $v \in B = N_F(a) = N_F(a')$ while $uv \notin E(F)$. Every $u \in U$ has $|N_F(u) \cap B| \ge |B \setminus \{v\}| = 4$, while every $b \in B$ is already adjacent in $F$ to both $a$ and $a'$ (outside $U$) and hence has $|N_F(b) \cap U| \le d_F(b) - 2 \le 3$. Counting ordered adjacent pairs $(u, b) \in U \times B$ in $F$ gives
-\[
-4|U| \le \sum_{u \in U} |N_F(u) \cap B| = \sum_{b \in B} |N_F(b) \cap U| \le 5 \cdot 3 = 15,
-\]
-so $|T_3(a)| = |U| \le 3$. Therefore $|E_3| \le 2|E_3^{\mathrm{dir}}| \le \sum_{a \in O} |T_3(a)| \le 3|O|$.
-
-\emph{Bound on $|E_{2b}|$:} For each $a \in C$ with unique closed twin $a'$, set $R_a = N_F(a) \setminus \{a'\}$ ($|R_a| = 4$) and let $T_{2b}(a)$ be the set of ordered pairs $(p, q) \in E_{2b}$ with $p, q \in R_a$ such that either $p$ or $q$ is adjacent in $F$ to both vertices of $R_a \setminus \{p, q\}$. Since $R_a = R_{a'}$, every pair in $E_{2b}$ belongs to $T_{2b}(a_1)$ and $T_{2b}(a_2)$ for its witnessing closed twin pair $\{a_1, a_2\} \subseteq C$, giving $2|E_{2b}| \le \sum_{a \in C} |T_{2b}(a)|$. We claim $|T_{2b}(a)| \le 4$ for every $a \in C$.
-
-Fix $a \in C$ with closed twin $a'$ and $R = R_a$. Notice that $F[R]$ is triangle-free: any triangle $\{x, y, z\}$ in $F[R]$ together with $\{a, a'\}$ would form a $K_5$ in $F$. Suppose $T_{2b}(a)$ is nonempty; swapping coordinates if needed, there is a pair $(u, v)$ of non-adjacent vertices in $R$ such that $u$ is adjacent in $F$ to both vertices of $R \setminus \{u, v\} = \{x, y\}$. Since $F[R]$ is triangle-free and $ux, uy \in E(F)$, we have $xy \notin E(F)$. Now check all remaining ordered non-adjacent pairs in $R = \{u, v, x, y\}$: the pairs $(u, x), (x, u), (u, y), (y, u)$ are $F$-edges (not in $E_{2b}$); for $(v, x)$ and $(x, v)$, $v$ is not adjacent to $u$ and $x$ is not adjacent to $y$, so neither is adjacent to both vertices of $R \setminus \{v, x\} = \{u, y\}$; symmetrically $(v, y)$ and $(y, v)$ fail. Hence $T_{2b}(a) \subseteq \{(u, v), (v, u), (x, y), (y, x)\}$, so $|T_{2b}(a)| \le 4$. Summing gives $2|E_{2b}| \le 4|C|$, i.e., $|E_{2b}| \le 2|C|$.
-\end{proof}
-
-\begin{theorem}[Order $\nu = 16$ upper bound]\label{thm:order16}
-Every minimally $4$-extendable graph $G$ on $16$ vertices satisfies $\dmin(G) \le 9$.
-\end{theorem}
-
-\begin{proof}
-Suppose for contradiction that $\dmin(G) \ge 10$. Then $F = \ov{G}$ has $\dmax(F) \le 5$, and by Theorem~\ref{thm:closure16}, $F$ is $\Bbad$-free. The set $\vec{E}(G)$ of ordered edges of $G$ has size $|\vec{E}(G)| = \sum_{v \in V} d_G(v) \ge 16 \cdot 10 = 160$.
-
-For each $(u, v) \in \vec{E}(G)$, the graph $G' = G - uv$ is not $4$-extendable; by Lemma~\ref{lem:compl-pm}(ii) (with $\nu = 4k = 16$), there is an $8$-set $S \subseteq V$ with $\neg \operatorname{PM}(G'[S])$. Applying Lemma~\ref{lem:obs8} shows that $\vec{E}(G) \subseteq E_1 \cup E_{2a} \cup E_5 \cup E_4 \cup E_3 \cup E_{2b}$, where:
-\begin{itemize}
-\item $E_1$ is the set of ordered edges in $\vec{E}(G)$ satisfying \textbf{P1};
-\item $E_{2a}$ is the set of ordered edges in $\vec{E}(G) \setminus E_1$ satisfying \textbf{P2a};
-\item $E_5, E_4, E_3, E_{2b}$ are the sets of ordered edges in $\vec{E}(G)$ satisfying \textbf{P5}, \textbf{P4}, \textbf{P3}, \textbf{P2b}, respectively.
-\end{itemize}
-We bound the three groups:
-\begin{enumerate}[label=\arabic*.]
-\item \emph{Patterns \textbf{P1} and \textbf{P2a}:} Every $p \in E_1$ has a witness triangle $\{a, b, c\}$ in $F$, so $p \in S_1(x)$ for all three vertices $x \in \{a, b, c\}$, giving $3|E_1| \le \sum_{a \in V} |S_1(a)|$. Every $p \in E_{2a}$ lies outside $E_1$ and has a degree-$5$ witness $a$; we must have $p \notin S_1(a)$ (since $p \in S_1(a)$ would provide $b, c \in N_F(a)$ such that $\{a, b, c\}$ is a triangle in $F$ witnessing $p \in E_1$), whence $p \in S_{2a}(a)$, giving $|E_{2a}| \le \sum_{a \in V} |S_{2a}(a)|$. By Lemma~\ref{lem:local12a},
-\[
-3(|E_1| + |E_{2a}|) \le \sum_{a \in V} \bigl(|S_1(a)| + 3|S_{2a}(a)|\bigr) \le 16 \cdot 6 = 96,
-\]
-so $|E_1| + |E_{2a}| \le 32$.
-\item \emph{Pattern \textbf{P5}:} Let $E_5^{\mathrm{dir}} = \{(x, y) \in V^2 : \mathrm{P5}(x, y)\}$. By Lemma~\ref{lem:p5-uniq}, the first-coordinate projection is injective on $E_5^{\mathrm{dir}}$, so $|E_5^{\mathrm{dir}}| \le 16$. Since $E_5 \subseteq E_5^{\mathrm{dir}} \cup \operatorname{swap}(E_5^{\mathrm{dir}})$, we have $|E_5| \le 32$.
-\item \emph{Patterns \textbf{P4}, \textbf{P3}, and \textbf{P2b}:} By Lemma~\ref{lem:twins},
-\[
-|E_4| + |E_3| + |E_{2b}| \le |O| + 3|O| + 2|C| \le 4(|O| + |C|) \le 4 \cdot 16 = 64.
-\]
-\end{enumerate}
-Summing the three bounds gives
-\[
-160 \le |\vec{E}(G)| \le (|E_1| + |E_{2a}|) + |E_5| + (|E_4| + |E_3| + |E_{2b}|) \le 32 + 32 + 64 = 128,
-\]
-a contradiction.
-\end{proof}
-
-\section{Sharpness Constructions and Proof of Theorem~\ref{thm:main}}\label{sec:constructions}
-
-We verify that all three values $5, 8, 9$ are attained by connected regular minimally $4$-extendable graphs on at most $16$ vertices. The construction $G_4$ is the $k = 4$ instance of the family $G_k$ proved minimally $k$-extendable for all $k \ge 1$ by Gan and Huang~\cite[Proposition~6.1]{GanHuang2026}; we include a short direct verification for $k = 4$ matching our Lean~4 formalization.
-
-\begin{proposition}\label{prop:witnesses}
-The following three graphs are connected, minimally $4$-extendable, and regular of the stated degree:
-\begin{enumerate}[label=\textup{(\roman*)}]
-\item $K_{5,5}$ ($\nu = 10$, $\dmin = 5$);
-\item $G_4 = (K_8 \cup K_8) + M_8$ ($\nu = 16$, $\dmin = 8$), obtained from two disjoint copies of $K_8$ on vertex sets $L = \{0, \dots, 7\}$ and $R = \{8, \dots, 15\}$ by adding the perfect matching $M_8 = \{\{i, i+8\} : 0 \le i \le 7\}$;
-\item $K_{10}$ ($\nu = 10$, $\dmin = 9$).
-\end{enumerate}
-\end{proposition}
-
-\begin{proof}
-(i) Let $(L, R)$ be the bipartition of $K_{5,5}$ ($|L| = |R| = 5$). Clearly $K_{5,5}$ is connected, $5$-regular, and has a $4$-matching. A subset $S \subseteq V(K_{5,5})$ satisfies $\operatorname{PM}(K_{5,5}[S])$ if and only if $|S \cap L| = |S \cap R|$, which is preserved under complementation; hence $K_{5,5}$ is $4$-extendable by Lemma~\ref{lem:compl-pm}(i). Deleting any edge $uv$ ($u \in L, v \in R$) leaves $S = V \setminus \{u, v\}$ balanced of size $8$ (so $K_{5,5} - uv$ has a $4$-matching on $S$) while $\{u, v\}$ is an independent pair, so $K_{5,5} - uv$ is not $4$-extendable.
-
-(ii) $G_4$ is connected and $8$-regular. For any $8$-set $S \subseteq V(G_4)$, let $a = |S \cap L|$ and $b = |S \cap R| = 8 - a$. Note that $|(V \setminus S) \cap L| = 8 - a$ has the same parity as $a$.
-\begin{itemize}
-\item If $a$ is even, then $b$ is even, so both $G_4[S \cap L] \cong K_a$ and $G_4[S \cap R] \cong K_b$ have perfect matchings, giving $\operatorname{PM}(G_4[S])$.
-\item If $a$ is odd, then $G_4[S]$ has a perfect matching if and only if $S$ contains at least one cross-edge $\{i, i+8\} \in M_8$ (after matching $i$ with $i+8$, the remaining subsets of $L$ and $R$ have even sizes $a-1$ and $b-1$). Notice that $S$ contains \emph{no} cross-edge of $M_8$ if and only if $S$ selects exactly one endpoint from each of the $8$ pairs $\{i, i+8\}$, which holds if and only if $V \setminus S$ also contains no cross-edge of $M_8$.
-\end{itemize}
-Thus $\operatorname{PM}(G_4[S]) \iff \operatorname{PM}(G_4[V \setminus S])$ for every $8$-set $S$, and $G_4$ has a $4$-matching (e.g.\ inside $L$), so $G_4$ is $4$-extendable by Lemma~\ref{lem:compl-pm}(i). To verify minimality:
-\begin{itemize}
-\item Deleting a clique edge $uv$ inside $L$ (symmetrically $R$): set $S = (L \setminus \{u, v\}) \cup \{u+8, v+8\}$ and $S^c = V \setminus S = \{u, v\} \cup \{j+8 : j \in L \setminus \{u, v\}\}$. Then $|S| = |S^c| = 8$. Since $u, v \notin S$, $(G_4 - uv)[S]$ contains $K_6$ on $L \setminus \{u, v\}$ and $K_2$ on $\{u+8, v+8\}$, so $\operatorname{PM}((G_4 - uv)[S])$ holds. On the other hand, $S^c$ contains no cross-edge of $M_8$, and deleting $uv$ isolates $u$ and $v$ in $(G_4 - uv)[S^c]$, so $\neg \operatorname{PM}((G_4 - uv)[S^c])$. Hence $G_4 - uv$ is not $4$-extendable.
-\item Deleting a cross-edge $\{i, i+8\} \in M_8$: pick a $3$-subset $T \subseteq L$ containing $i$ and a $4$-subset $J \subseteq L \setminus T$, and let $k$ be the unique vertex in $(L \setminus T) \setminus J$. Set $S^c = T \cup \{i+8\} \cup \{j+8 : j \in J\}$ and $S = V \setminus S^c = (L \setminus T) \cup \{t+8 : t \in T \setminus \{i\}\} \cup \{k+8\}$; both sets have size $8$. Inside $S^c$, the only cross-edge of $G_4$ is $\{i, i+8\}$, so in $(G_4 - \{i, i+8\})[S^c]$ there are no edges between the odd-sized parts $S^c \cap L$ (size $3$) and $S^c \cap R$ (size $5$), whence $\neg \operatorname{PM}((G_4 - \{i, i+8\})[S^c])$. Meanwhile, $\{k, k+8\} \neq \{i, i+8\}$ is a surviving cross-edge in $(G_4 - \{i, i+8\})[S]$, and removing $\{k, k+8\}$ leaves $K_4$ in $L$ and $K_2$ in $R$, giving $\operatorname{PM}((G_4 - \{i, i+8\})[S])$. Hence $G_4 - \{i, i+8\}$ is not $4$-extendable.
-\end{itemize}
-Thus $G_4$ is minimally $4$-extendable.
-
-(iii) $K_{10}$ is connected, $9$-regular, and has a $4$-matching. Every even subset of $K_{10}$ induces a graph with a perfect matching, so $K_{10}$ is $4$-extendable. Deleting any edge $uv$ leaves $V \setminus \{u, v\}$ inducing $K_8$ (which has a $4$-matching) while $\{u, v\}$ is an independent pair, so $K_{10} - uv$ is not $4$-extendable.
-\end{proof}
-
-\begin{proof}[Proof of Theorem~\ref{thm:main}]
-Let $G$ be a connected minimally $4$-extendable graph on $\nu \le 16$ vertices. By Proposition~\ref{prop:orders-lower}(i)--(iii), $\nu \in \{10, 12, 14, 16\}$, $\dmin(G) \ge 5$, and $\dmin(G) = 5$ whenever $G$ is bipartite. If $G$ is non-bipartite, then $\dmin(G) \ge 8$ by Proposition~\ref{prop:orders-lower}(iv). Combining this with Propositions~\ref{prop:order10}, \ref{prop:order12}, \ref{prop:order14}, and~\ref{prop:order14-not8} and Theorem~\ref{thm:order16} yields $\dmin(G) \in \{5, 9\}$ for $\nu \in \{10, 12, 14\}$ and $\dmin(G) \in \{5, 8, 9\}$ for $\nu = 16$. Attainability of $5$, $8$, and $9$ across $\nu \le 16$ is given by Proposition~\ref{prop:witnesses}.
-\end{proof}
-
-\section{Formal Verification in Lean~4}\label{sec:lean}
-
-The main results of this paper have been formalized in Lean~4 (\texttt{v4.37.0-rc1} with Mathlib), conditional only on the degree consequence $\neg \mathrm{IsBipartite}(G) \to \forall v,\, 8 \le d_G(v)$ of Lou and Yu's 2004 non-bipartite bound~\cite{LouYu2004}, which is passed as an explicit hypothesis \texttt{hLouYu2004} rather than declared as an axiom. The formalization is publicly available at \url{https://github.com/grandiser/lou-yu-conjecture-k4}~\cite{Baida2026Lean}.
-
-The codebase comprises 7{,}081 lines across eight modules (7{,}089 lines including the 8-line root import \texttt{LouYuK4.lean}), uses no SAT solver, no graph enumeration, and no \texttt{native\_decide}, and depends solely on Lean's three standard axioms (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}). The script \texttt{verify.sh} replays the compiled environment through the Lean kernel using \texttt{leanchecker} and audits all 746 environment constants in \texttt{LouYuK4} with \texttt{Lean.collectAxioms}. Table~\ref{tab:lean} maps the statements in this paper to their Lean~4 declarations.
-
-\begin{table}[ht]
-\centering
-\footnotesize
-\caption{Correspondence between statements in this paper and Lean~4 declarations in \texttt{LouYuK4}.}\label{tab:lean}
-\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\raggedright\arraybackslash}p{0.49\textwidth} >{\raggedright\arraybackslash}p{0.23\textwidth} @{}}
-\toprule
-Paper statement & Lean~4 declaration(s) & Module \\
-\midrule
-Lemma~\ref{lem:compl-pm} & \texttt{isKExtendable\_iff\_compl\_pm}, \texttt{isKExtendable\_of\_forall\_card\_pm}, \texttt{isKExtendable\_of\_same\_pm} & \texttt{Defs.lean} \\[2pt]
-Prop.~\ref{prop:orders-lower}(i)--(iii) & \texttt{nu\_ne\_eight\_of\_connected\_min\_four}, \texttt{plummer\_min\_degree}, \texttt{bipartite\_min\_4ext\_deg\_five} & \texttt{LowerAndBipartite.lean} \\[2pt]
-Lemma~\ref{lem:tutte4-8} & \texttt{not\_hasPM\_four}, \texttt{hasPM\_eight\_of\_compl\_le\_three} & \texttt{SmallTutte.lean} \\[2pt]
-Theorem~\ref{thm:tutte8} & \texttt{not\_hasPM\_eight\_of\_compl\_le\_six} & \texttt{SmallTutte.lean} \\[2pt]
-Corollary~\ref{cor:tutte8-5} & \texttt{not\_hasPM\_eight\_of\_compl\_le\_five}, \texttt{not\_hasPM\_eight\_iff\_hasBad8} & \texttt{SmallTutte.lean}, \texttt{Order16Closure.lean} \\[2pt]
-Proposition~\ref{prop:order10} & \texttt{nu\_eq\_10\_ge\_six\_eq\_nine} & \texttt{LowerAndBipartite.lean} \\[2pt]
-Proposition~\ref{prop:order12} & \texttt{nu\_eq\_12\_not\_eight}, \texttt{nu\_eq\_12\_upper} & \texttt{SmallOrders.lean} \\[2pt]
-Lemma~\ref{lem:obs6}, Prop.~\ref{prop:order14} & \texttt{obstructed\_edge\_six\_cases}, \texttt{nu\_eq\_14\_upper} & \texttt{SmallOrders.lean} \\[2pt]
-Lemma~\ref{lem:hitting10}, Cor.~\ref{cor:hitting11} & \texttt{exists\_good\_eight\_of\_ten}, \texttt{exists\_good\_eight\_of\_eleven} & \texttt{Order16Closure.lean} \\[2pt]
-Proposition~\ref{prop:order14-not8} & \texttt{nu\_eq\_14\_not\_eight} & \texttt{Order16Closure.lean} \\[2pt]
-Theorem~\ref{thm:closure16} & \texttt{nu\_eq\_16\_no\_bad\_eight} & \texttt{Order16Closure.lean} \\[2pt]
-Lemmas~\ref{lem:obs8}--\ref{lem:p5-uniq} & \texttt{obstructed\_edge\_eight\_cases}, \texttt{local\_12a\_bound}, \texttt{p5\_unique\_target} & \texttt{Order16Count.lean} \\[2pt]
-Lemma~\ref{lem:twins}, Thm.~\ref{thm:order16} & \texttt{nu\_eq\_16\_upper} (Lemma~\ref{lem:twins} inlined) & \texttt{Order16Count.lean} \\[2pt]
-Proposition~\ref{prop:witnesses} & \texttt{witness\_delta\_5}, \texttt{witness\_delta\_8}, \texttt{witness\_delta\_9} & \texttt{Constructions.lean} \\[2pt]
-Theorem~\ref{thm:main} & \texttt{lou\_yu\_k4\_order\_and\_bounds}, \texttt{lou\_yu\_k4\_order\_spectrum}, \texttt{lou\_yu\_k4\_attainability} & \texttt{Main.lean} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section*{Statements and Declarations}
-
-\noindent\textbf{Use of AI Tools.}
-Large language model coding and reasoning assistants (including Claude and Gemini) were used extensively to assist in discovering the combinatorial proof, formalizing it in Lean~4, and drafting and editing this manuscript. The formal proof in \texttt{LouYuK4} (conditional only on the explicit hypothesis \texttt{hLouYu2004} from~\cite{LouYu2004}) is verified by the Lean~4 kernel and replayed via \texttt{leanchecker}.
-
-\noindent\textbf{Code Availability.}
-The Lean~4 formalization and verification script (\texttt{verify.sh}) are openly available under the Apache-2.0 license at \url{https://github.com/grandiser/lou-yu-conjecture-k4}.
-
-\noindent\textbf{Funding and Competing Interests.}
-The author declares no competing interests and received no specific funding for this work.
-
-\begin{thebibliography}{11}
-
-\bibitem{AnanchuenCaccetta1994}
-N.~Ananchuen and L.~Caccetta,
-\emph{On minimally $k$-extendable graphs},
-Australas.\ J.\ Combin.\ \textbf{9} (1994), 153--168.
-
-\bibitem{AnanchuenCaccetta1997}
-N.~Ananchuen and L.~Caccetta,
-\emph{Matching extension and minimum degree},
-Discrete Math.\ \textbf{170} (1997), 1--13.
-
-\bibitem{Baida2026Lean}
-I.~Baida,
-\emph{A Lean~4 proof of the Lou and Yu conjecture for $k=4$},
-software repository, 2026, \url{https://github.com/grandiser/lou-yu-conjecture-k4}.
-
-\bibitem{Dirac1952}
-G.~A.~Dirac,
-\emph{Some theorems on abstract graphs},
-Proc.\ London Math.\ Soc.\ (3) \textbf{2} (1952), 69--81.
-
-\bibitem{GanHuang2026}
-Z.~Gan and Y.~Huang,
-\emph{The minimum degree of minimally $k$-extendable graphs for some $k$},
-preprint, arXiv:2611.22690 [math.CO] (November 2026).
-
-\bibitem{GuoLuZhang2025}
-J.~Guo, F.~Lu, and H.~Zhang,
-\emph{The minimum degree of minimal $2$-extendable claw-free graphs},
-preprint, arXiv:2510.03554 [math.CO] (2025).
-
-\bibitem{HeLuXue2026}
-X.~He, F.~Lu, and J.~Xue,
-\emph{Wheel-like bricks and minimal matching covered graphs},
-J.\ Graph Theory \textbf{111} (2026), 5--16.
+\bibitem{HeLuXue}
+X.~He, F.~Lu and J.~Xue, \emph{Wheel-like bricks and minimal matching covered graphs}, J.\ Graph Theory \textbf{111} (2026), 5--16.
 
 \bibitem{Lou1999}
-D.~Lou,
-\emph{On the structure of minimally $n$-extendable bipartite graphs},
-Discrete Math.\ \textbf{202} (1999), 173--181.
+D.~Lou, \emph{On the structure of minimally $n$-extendable bipartite graphs}, Discrete Math.\ \textbf{202} (1999), 173--181.
 
 \bibitem{LouYu2004}
-D.~Lou and Q.~Yu,
-\emph{Connectivity of $k$-extendable graphs with large $k$},
-Discrete Appl.\ Math.\ \textbf{136} (2004), 55--61.
+D.~Lou and Q.~Yu, \emph{Connectivity of $k$-extendable graphs with large $k$}, Discrete Appl.\ Math.\ \textbf{136} (2004), 55--61.
 
 \bibitem{Plummer1980}
-M.~D.~Plummer,
-\emph{On $n$-extendable graphs},
-Discrete Math.\ \textbf{31} (1980), 201--210.
+M.~D.~Plummer, \emph{On $n$-extendable graphs}, Discrete Math.\ \textbf{31} (1980), 201--210.
 
-\bibitem{Tutte1947}
-W.~T.~Tutte,
-\emph{The factorization of linear graphs},
-J.\ London Math.\ Soc.\ \textbf{22} (1947), 107--111.
+\bibitem{Wadhawan}
+A.~Wadhawan, \emph{The Lou--Yu conjecture for $k\le 6$}, manuscript and code, 2026, \url{https://github.com/SoulSniper-V2/lou-yu-conjecture-k-le-6}.
+
+\bibitem{ZhangLouZhang}
+Z.-B.~Zhang, D.~Lou and X.~Zhang, \emph{Notes on factor-criticality, extendibility and independence number}, Ars Combin.\ \textbf{87} (2008), 139--146.
+
+\bibitem{ZhangWangLou}
+Z.-B.~Zhang, T.~Wang and D.~Lou, \emph{Equivalence between extendibility and factor-criticality}, Ars Combin.\ \textbf{85} (2007), 279--285.
 
 \end{thebibliography}
-
 \end{document}

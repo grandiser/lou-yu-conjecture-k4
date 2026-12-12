@@ -4,11 +4,12 @@ import Mathlib.Combinatorics.SimpleGraph.Finite
 import Mathlib.Combinatorics.SimpleGraph.DegreeSum
 
 /-!
-# Definitions for minimally k-extendable graphs and Lemma 3.3
+# Definitions
 
-We define `HasPM`, `IsKExtendable`, and `IsMinimallyKExtendable` directly on top of
-Mathlib's `SimpleGraph.Subgraph.IsMatching` and `SimpleGraph.Subgraph.IsPerfectMatching`,
-and establish the complementary-induced-subgraph characterization (Gan-Huang Lemma 3.3).
+`HasPM`, `IsKExtendable` and `IsMinimallyKExtendable` are defined directly in terms of Mathlib's
+`SimpleGraph.Subgraph.IsMatching` and `SimpleGraph.Subgraph.IsPerfectMatching`. The main lemma,
+`isKExtendable_iff_compl_pm`, restates `k`-extendability in terms of vertex sets: whenever a set of
+`2k` vertices has a perfect matching, so does its complement.
 -/
 
 open SimpleGraph Finset
@@ -196,42 +197,6 @@ theorem isKExtendable_iff_compl_pm {G : SimpleGraph V} {k : ℕ} :
         exact h1
       have hSPM : HasPM (G.induce (S : Set V)) := hasPM_induce_of_isMatching hM hSverts
       exact exists_pm_extending_of_compl hM hSverts (hcompl S hScard hSPM)
-
-/-- **Lemma 3.3(ii)** (Gan–Huang): If `G` has a `2k`-set with a PM and every `(ν - 2k)`-set
-induces a graph with a PM, then `G` is `k`-extendable. -/
-theorem isKExtendable_of_forall_card_pm {G : SimpleGraph V} {k : ℕ}
-    (hex : ∃ S : Finset V, S.card = 2 * k ∧ HasPM (G.induce (S : Set V)))
-    (hpm : ∀ T : Finset V, T.card = Fintype.card V - 2 * k → HasPM (G.induce (T : Set V))) :
-    IsKExtendable G k := by
-  rw [isKExtendable_iff_compl_pm]
-  refine ⟨hex, fun S hScard _ => hpm Sᶜ ?_⟩
-  rw [Finset.card_compl, hScard]
-
-/-- Equivalent form of `isKExtendable_of_forall_card_pm` when `Fintype.card V = 4 * k`
-(so `ν - 2k = 2k`): if every `2k`-set has a PM and `2k ≤ ν`, then `G` is `k`-extendable. -/
-theorem isKExtendable_of_forall_two_k_pm {G : SimpleGraph V} {k : ℕ}
-    (hcard : Fintype.card V = 4 * k)
-    (hpm : ∀ T : Finset V, T.card = 2 * k → HasPM (G.induce (T : Set V))) :
-    IsKExtendable G k := by
-  have hle : 2 * k ≤ Fintype.card V := by omega
-  obtain ⟨S₀, hS₀⟩ := Finset.exists_subset_card_eq (s := Finset.univ) (by simpa using hle)
-  exact isKExtendable_of_forall_card_pm ⟨S₀, hS₀.2, hpm S₀ hS₀.2⟩
-    (fun T hT => hpm T (by omega))
-
-/-- For `G` on `4k` vertices, if `G` and `G'` have the same set of bad `2k`-sets and `G` is
-`k`-extendable, then `G'` is `k`-extendable. -/
-theorem isKExtendable_of_same_pm {G G' : SimpleGraph V} {k : ℕ}
-    (hG : IsKExtendable G k)
-    (hsame : ∀ S : Finset V, S.card = 2 * k →
-      (HasPM (G.induce (S : Set V)) ↔ HasPM (G'.induce (S : Set V))))
-    (hcard : Fintype.card V = 4 * k) :
-    IsKExtendable G' k := by
-  rw [isKExtendable_iff_compl_pm] at hG ⊢
-  obtain ⟨⟨S₀, hS₀card, hS₀PM⟩, hcompl⟩ := hG
-  refine ⟨⟨S₀, hS₀card, (hsame S₀ hS₀card).mp hS₀PM⟩, fun S hScard hSPM => ?_⟩
-  have hScCard : Sᶜ.card = 2 * k := by rw [Finset.card_compl, hScard, hcard]; omega
-  rw [← hsame Sᶜ hScCard]
-  exact hcompl S hScard ((hsame S hScard).mpr hSPM)
 
 end BasicLemmas
 
