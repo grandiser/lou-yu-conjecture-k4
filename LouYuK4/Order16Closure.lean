@@ -1315,4 +1315,169 @@ theorem nu_eq_16_no_bad_eight {G : SimpleGraph V} [DecidableRel G.Adj]
 
 end Closure16
 
+section Order14NotEight
+
+variable {V : Type*} [Fintype V] [DecidableEq V]
+
+/-- **Order ν = 14 (no `δ = 8`)**: No 4-extendable graph on 14 vertices has `δ(G) = 8`.
+Proof via the 10-vertex hitting lemma (`exists_good_eight_of_ten`): first `F = Gᶜ` is `K₄`-free
+(hence `K₅`-free and `(K₃ ∨ 3K₁)`-free), then a degree-5 vertex `v` forces `K₃,₅` on `(N_F[v])ᶜ`,
+and swapping two vertices of the 5-part into `N_F[v]` forces a second `K₃,₅` that pushes a vertex
+degree in `F` to `≥ 6`, contradicting `Δ(F) ≤ 5`. -/
+theorem nu_eq_14_not_eight {G : SimpleGraph V} [DecidableRel G.Adj]
+    (hV : Fintype.card V = 14) (hext : IsKExtendable G 4)
+    (hdeg : ∀ w : V, 8 ≤ G.degree w) (hex8 : ∃ v : V, G.degree v = 8) : False := by
+  classical
+  let F := Gᶜ
+  have hcdeg : ∀ w : V, F.degree w ≤ 5 := fun w => by
+    have h1 := compl_degree_le_of_degree_ge (G := G) (d := 8) hdeg w
+    have h2 : F.degree w = Gᶜ.degree w := degree_congr rfl w
+    omega
+  -- Contrapositive of 4-extendability: if a 6-set T has no PM, then Tᶜ (size 8) has no PM.
+  have hcompl_bad : ∀ T : Finset V, T.card = 6 → ¬ HasPM (G.induce (T : Set V)) →
+      ¬ HasPM (G.induce ((Tᶜ : Finset V) : Set V)) := by
+    intro T hT hTno hTcPM
+    have hTc8 : Tᶜ.card = 8 := by rw [Finset.card_compl, hV, hT]
+    have h1 := (isKExtendable_iff_compl_pm.mp hext).2 Tᶜ hTc8 hTcPM
+    rw [compl_compl] at h1
+    exact hTno h1
+  -- Step 1: F has no K₄ (via 10-vertex hitting lemma on Qᶜ).
+  have hnoK4 : ¬ HasClique F 4 := by
+    rintro ⟨Q, hQ4, hQcl⟩
+    let R : Finset V := Qᶜ
+    have hR10 : R.card = 10 := by rw [Finset.card_compl, hV, hQ4]
+    obtain ⟨W', hW'8, hW'good⟩ := exists_good_eight_of_ten (H := F.induce (R : Set V))
+      (by rw [card_coe_finset_set, hR10]) (fun w => le_trans (degree_induce_le F R w) (hcdeg w.val))
+    let W : Finset V := W'.image Subtype.val
+    have hW8 : W.card = 8 := by rw [Finset.card_image_of_injective _ Subtype.val_injective, hW'8]
+    have hWsubR : W ⊆ R := fun x hx => by
+      rw [Finset.mem_image] at hx; obtain ⟨u, _, rfl⟩ := hx; exact u.property
+    have hQsubWc : Q ⊆ Wᶜ := fun q hq => by
+      rw [Finset.mem_compl]; intro hqW
+      exact (Finset.mem_compl.mp (hWsubR hqW)) hq
+    have hWc6 : Wᶜ.card = 6 := by rw [Finset.card_compl, hV, hW8]
+    have hWcNoPM : ¬ HasPM (G.induce ((Wᶜ : Finset V) : Set V)) :=
+      not_hasPM_of_compl_clique hQsubWc (by omega) hQcl
+    have hWNoPM : ¬ HasPM (G.induce (W : Set V)) := by
+      have := hcompl_bad Wᶜ hWc6 hWcNoPM
+      rwa [compl_compl] at this
+    have hWbad : HasBad8 (F.induce (W : Set V)) :=
+      (not_hasPM_eight_iff_hasBad8 hcdeg hW8).mp hWNoPM
+    let e : (W : Set V) ≃ (W' : Set (R : Set V)) := {
+      toFun := fun ⟨x, hx⟩ => ⟨⟨x, hWsubR hx⟩, by
+        rw [Finset.mem_coe] at hx ⊢; rw [Finset.mem_image] at hx
+        obtain ⟨u, hu, rfl⟩ := hx; exact hu⟩
+      invFun := fun ⟨⟨x, _⟩, hx⟩ => ⟨x, Finset.mem_image_of_mem Subtype.val hx⟩
+      left_inv := fun ⟨_, _⟩ => rfl
+      right_inv := fun ⟨⟨_, _⟩, _⟩ => rfl
+    }
+    exact hW'good (hasBad8_map_equiv e (fun _ _ h => h) hWbad)
+  -- Hence F has no K₅ and no K₃ ∨ 3K₁ (both contain K₄).
+  have hnoK5 : ¬ HasClique F 5 := by
+    rintro ⟨Q, hQ5, hQcl⟩
+    obtain ⟨Q4, hQ4sub, hQ4⟩ := Finset.exists_subset_card_eq (by omega : 4 ≤ Q.card)
+    exact hnoK4 ⟨Q4, hQ4, fun x hx y hy hxy => hQcl (hQ4sub hx) (hQ4sub hy) hxy⟩
+  have hnoK331 : ¬ HasCliqueJoin F 3 3 := by
+    rintro ⟨A, B, hA3, hB3, hdisj, hAcl, hABadj⟩
+    obtain ⟨b, hbB⟩ := Finset.card_pos.mp (by omega : 0 < B.card)
+    have hbA : b ∉ A := Finset.disjoint_right.mp hdisj hbB
+    refine hnoK4 ⟨insert b A, by rw [Finset.card_insert_of_notMem hbA, hA3], ?_⟩
+    intro x hx y hy hxy
+    simp only [Finset.coe_insert, Set.mem_insert_iff, Finset.mem_coe] at hx hy
+    rcases hx with rfl | hxA <;> rcases hy with rfl | hyA
+    · exact absurd rfl hxy
+    · exact (hABadj y hyA x hbB).symm
+    · exact hABadj x hxA y hbB
+    · exact hAcl hxA hyA hxy
+  -- Helper: any bad 8-set U must contain a K₃,₅ in F.induce U.
+  have hbad_K35 : ∀ U : Finset V, U.card = 8 → ¬ HasPM (G.induce (U : Set V)) →
+      ∃ A B : Finset V, A.card = 3 ∧ B.card = 5 ∧ Disjoint A B ∧ A ∪ B = U ∧
+        ∀ a ∈ A, ∀ b ∈ B, F.Adj a b := by
+    intro U hU8 hUno
+    have hbad := (not_hasPM_eight_iff_hasBad8 hcdeg hU8).mp hUno
+    rcases hbad with h1 | h2 | ⟨A', B', hA'3, hB'5, hdisj', hadj'⟩
+    · exact absurd (hasClique_of_induce h1) hnoK5
+    · exact absurd (hasCliqueJoin_of_induce h2) hnoK331
+    · let A := A'.image Subtype.val
+      let B := B'.image Subtype.val
+      have hA3 : A.card = 3 := by rw [Finset.card_image_of_injective _ Subtype.val_injective, hA'3]
+      have hB5 : B.card = 5 := by rw [Finset.card_image_of_injective _ Subtype.val_injective, hB'5]
+      have hdisj : Disjoint A B := by
+        rw [Finset.disjoint_left]; intro x hx hy
+        rw [Finset.mem_image] at hx hy
+        obtain ⟨p, hp, rfl⟩ := hx; obtain ⟨q, hq, he⟩ := hy
+        exact Finset.disjoint_left.mp hdisj' hp ((Subtype.ext he) ▸ hq)
+      have hAsub : A ⊆ U := fun x hx => by
+        rw [Finset.mem_image] at hx; obtain ⟨p, _, rfl⟩ := hx; exact p.property
+      have hBsub : B ⊆ U := fun x hx => by
+        rw [Finset.mem_image] at hx; obtain ⟨p, _, rfl⟩ := hx; exact p.property
+      have hun : A ∪ B = U := Finset.eq_of_subset_of_card_le (Finset.union_subset hAsub hBsub)
+        (by rw [Finset.card_union_of_disjoint hdisj, hA3, hB5, hU8])
+      refine ⟨A, B, hA3, hB5, hdisj, hun, fun a ha b hb => ?_⟩
+      rw [Finset.mem_image] at ha hb
+      obtain ⟨p, hp, rfl⟩ := ha; obtain ⟨q, hq, rfl⟩ := hb
+      exact hadj' p hp q hq
+  -- Step 2: Take v with G.degree v = 8 (so F.degree v = 5); S₀ = N_F[v] (size 6) is bad,
+  -- so W₀ = S₀ᶜ (size 8) spans a K₃,₅ on A ∪ B.
+  obtain ⟨v, hv8⟩ := hex8
+  have hv5 : F.degree v = 5 := by
+    have h1 := degree_add_compl_degree G v
+    have h2 : F.degree v = Gᶜ.degree v := degree_congr rfl v
+    omega
+  let S₀ : Finset V := insert v (F.neighborFinset v)
+  have hv_notN : v ∉ F.neighborFinset v := by simp
+  have hS₀6 : S₀.card = 6 := by
+    rw [Finset.card_insert_of_notMem hv_notN, SimpleGraph.card_neighborFinset_eq_degree, hv5]
+  have hS₀_noPM : ¬ HasPM (G.induce (S₀ : Set V)) := by
+    refine not_hasPM_of_isolated (v := v) (by simp [S₀]) fun w hw => ?_
+    simp only [S₀, Finset.mem_insert, SimpleGraph.mem_neighborFinset] at hw
+    rcases hw with rfl | hFv
+    · exact fun h => h.ne rfl
+    · exact hFv.2
+  have hW₀_noPM : ¬ HasPM (G.induce ((S₀ᶜ : Finset V) : Set V)) := hcompl_bad S₀ hS₀6 hS₀_noPM
+  obtain ⟨A, B, hA3, hB5, hdisjAB, hABeq, hABadj⟩ :=
+    hbad_K35 S₀ᶜ (by rw [Finset.card_compl, hV, hS₀6]) hW₀_noPM
+  -- Step 3: Pick two distinct vertices b₁, b₂ ∈ B; T = A ∪ (B \ {b₁, b₂}) (size 6) is bad!
+  obtain ⟨P2, hP2sub, hP2⟩ := Finset.exists_subset_card_eq (by omega : 2 ≤ B.card)
+  obtain ⟨b₁, b₂, hb12, rfl⟩ := Finset.card_eq_two.mp hP2
+  have hb₁B : b₁ ∈ B := hP2sub (by simp)
+  have hb₂B : b₂ ∈ B := hP2sub (by simp)
+  let B' : Finset V := (B.erase b₁).erase b₂
+  have hb₂_er : b₂ ∈ B.erase b₁ := Finset.mem_erase.mpr ⟨hb12.symm, hb₂B⟩
+  have hB'3 : B'.card = 3 := by rw [Finset.card_erase_of_mem hb₂_er, Finset.card_erase_of_mem hb₁B, hB5]
+  have hB'subB : B' ⊆ B := Finset.Subset.trans (Finset.erase_subset _ _) (Finset.erase_subset _ _)
+  have hdisjAB' : Disjoint A B' := Finset.disjoint_of_subset_right hB'subB hdisjAB
+  let T : Finset V := A ∪ B'
+  have hT6 : T.card = 6 := by rw [Finset.card_union_of_disjoint hdisjAB', hA3, hB'3]
+  have hT_noPM : ¬ HasPM (G.induce (T : Set V)) :=
+    not_hasPM_of_compl_bip rfl (by rw [hA3]; exact ⟨1, rfl⟩)
+      fun a ha b hb => hABadj a ha b (hB'subB hb)
+  -- Step 4: Tᶜ (size 8) contains b₁ and spans a K₃,₅ on A₂ ∪ B₂, so b₁ has ≥ 3 neighbors in Tᶜ
+  -- plus all 3 vertices of A (⊆ T), giving F.degree b₁ ≥ 6 > 5!
+  have hTc_noPM : ¬ HasPM (G.induce ((Tᶜ : Finset V) : Set V)) := hcompl_bad T hT6 hT_noPM
+  obtain ⟨A₂, B₂, hA₂3, hB₂5, hdisj2, h2eq, h2adj⟩ :=
+    hbad_K35 Tᶜ (by rw [Finset.card_compl, hV, hT6]) hTc_noPM
+  have hb₁_notT : b₁ ∉ T := by
+    simp only [T, B', Finset.mem_union, Finset.mem_erase, not_or]
+    exact ⟨Finset.disjoint_right.mp hdisjAB hb₁B, fun h => h.2.1 rfl⟩
+  have hb₁Tc : b₁ ∈ Tᶜ := Finset.mem_compl.mpr hb₁_notT
+  have hb₁_in2 : b₁ ∈ A₂ ∨ b₁ ∈ B₂ := by rwa [← Finset.mem_union, h2eq]
+  have hN_Tc : ∃ D : Finset V, 3 ≤ D.card ∧ D ⊆ Tᶜ ∧ D ⊆ F.neighborFinset b₁ := by
+    rcases hb₁_in2 with hbA₂ | hbB₂
+    · refine ⟨B₂, by omega, h2eq ▸ Finset.subset_union_right, fun w hw => ?_⟩
+      exact (SimpleGraph.mem_neighborFinset F b₁ w).mpr (h2adj b₁ hbA₂ w hw)
+    · refine ⟨A₂, by omega, h2eq ▸ Finset.subset_union_left, fun w hw => ?_⟩
+      exact (SimpleGraph.mem_neighborFinset F b₁ w).mpr (h2adj w hw b₁ hbB₂).symm
+  obtain ⟨D, hD3, hDsubTc, hDsubN⟩ := hN_Tc
+  have hAsubN : A ⊆ F.neighborFinset b₁ := fun a ha =>
+    (SimpleGraph.mem_neighborFinset F b₁ a).mpr (hABadj a ha b₁ hb₁B).symm
+  have hdisjAD : Disjoint A D :=
+    Disjoint.mono Finset.subset_union_left hDsubTc disjoint_compl_right
+  have hc := Finset.card_le_card (Finset.union_subset hAsubN hDsubN)
+  rw [Finset.card_union_of_disjoint hdisjAD, hA3, SimpleGraph.card_neighborFinset_eq_degree] at hc
+  have := hcdeg b₁
+  omega
+
+end Order14NotEight
+
 end LouYuK4

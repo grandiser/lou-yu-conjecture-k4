@@ -2,7 +2,7 @@
 
 This repository contains a human-readable, formally verified Lean 4 proof resolving the Lou and Yu conjecture (2004) for `k = 4`, conditional only on Lou and Yu's published 2004 non-bipartite connectivity theorem passed as an explicit hypothesis rather than an axiom.
 
-Unconditionally in Lean 4 (`LouYuK4.lou_yu_k4_order_and_bounds` and `LouYuK4.lou_yu_k4_attainability`), this library proves the previously open upper bound `delta(G) <= 9` for all orders `v <= 16`, Plummer's 1980 lower bound `delta(G) >= 5`, Lou's 1999 bipartite result `delta(G) = 5` at `k = 4`, the order restrictions `v in {10, 12, 14, 16}`, `delta(G) in {5, 9}` at `v = 10`, `delta(G) != 8` at `v = 12`, and sharp witnesses for all three degrees `5`, `8`, and `9`. Combining these results with Lou and Yu's 2004 non-bipartite lower bound (`hLouYu2004`) yields `delta(G) in {5, 8, 9}` (`LouYuK4.lou_yu_k4_minDegree_spectrum`).
+Unconditionally in Lean 4 (`LouYuK4.lou_yu_k4_order_and_bounds` and `LouYuK4.lou_yu_k4_attainability`), this library proves the previously open upper bound `delta(G) <= 9` for all orders `v <= 16`, Plummer's 1980 lower bound `delta(G) >= 5`, Lou's 1999 bipartite result `delta(G) = 5` at `k = 4`, the order restrictions `v in {10, 12, 14, 16}`, `delta(G) in {5, 9}` at `v = 10`, `delta(G) != 8` at `v = 12` and `v = 14`, and sharp witnesses for all three degrees `5`, `8`, and `9`. Combining these results with Lou and Yu's 2004 non-bipartite lower bound (`hLouYu2004`) yields `delta(G) in {5, 9}` for `v in {10, 12, 14}` and `delta(G) in {5, 8, 9}` for `v = 16` (`LouYuK4.lou_yu_k4_order_spectrum` and `LouYuK4.lou_yu_k4_minDegree_spectrum`). A companion LaTeX paper is in `paper/lou_yu_k4.tex`.
 
 The proof uses no SAT solver, no graph enumeration, no symmetry breaking, and no `native_decide`. Every declaration in `LouYuK4` compiles against Lean 4 (`v4.37.0-rc1`) and Mathlib using only the three standard axioms `propext`, `Classical.choice`, and `Quot.sound`, and passes independent kernel replay via `leanchecker`.
 
@@ -38,7 +38,7 @@ For every connected minimally 4-extendable graph `G` on `v <= 16` vertices:
 3. Some vertex has degree at most 9 (`LouYuK4.nu_eq_12_upper`, `LouYuK4.nu_eq_14_upper`, and `LouYuK4.nu_eq_16_upper`).
 4. If `G` is bipartite, then `delta(G) = 5` (`LouYuK4.bipartite_min_4ext_deg_five`).
 5. At `v = 10`, `delta(G)` belongs to `{5, 9}` (`LouYuK4.nu_eq_10_ge_six_eq_nine`).
-6. At `v = 12`, `delta(G) != 8` (`LouYuK4.nu_eq_12_not_eight`).
+6. At `v = 12` and `v = 14`, `delta(G) != 8` (`LouYuK4.nu_eq_12_not_eight`, `LouYuK4.nu_eq_14_not_eight`).
 
 ### Spectrum theorem (`LouYuK4.lou_yu_k4_minDegree_spectrum`)
 
@@ -78,11 +78,11 @@ Line counts are measured with `wc -l LouYuK4.lean LouYuK4/*.lean`.
 | `LouYuK4/Defs.lean` | 238 | `HasPM`, `IsKExtendable`, `IsMinimallyKExtendable`, and Gan and Huang Lemma 3.3 |
 | `LouYuK4/SmallTutte.lean` | 856 | Tutte odd-component wrapper and 4-, 6-, and 8-vertex obstruction classifications |
 | `LouYuK4/SmallOrders.lean` | 989 | Order `v = 10` (`delta != 8`), order `v = 12` (`delta != 8` and `delta <= 9`), and order `v = 14` (`delta <= 9`) |
-| `LouYuK4/Order16Closure.lean` | 1,318 | 10-vertex hitting lemma (`exists_good_eight_of_ten`) and closure elimination (`nu_eq_16_no_bad_eight`) |
+| `LouYuK4/Order16Closure.lean` | 1,483 | 10-vertex hitting lemma (`exists_good_eight_of_ten`), `nu_eq_14_not_eight`, and closure elimination (`nu_eq_16_no_bad_eight`) |
 | `LouYuK4/Order16Count.lean` | 1,485 | Local charging lemmas and order `v = 16` bound (`160 <= 128`, `nu_eq_16_upper`) |
 | `LouYuK4/LowerAndBipartite.lean` | 1,199 | Plummer's 1980 connectivity theorem (`plummer_min_degree`), `v != 8`, `v = 10` (`delta >= 6 -> delta = 9`), and bipartite minimality (`bipartite_min_4ext_deg_five`) |
 | `LouYuK4/Constructions.lean` | 668 | Explicit witnesses `K_{5,5}` (`delta = 5`), `G_4` (`delta = 8`), and `K_10` (`delta = 9`) |
-| `LouYuK4/Main.lean` | 116 | Combined theorems `lou_yu_k4_order_and_bounds`, `lou_yu_k4_minDegree_spectrum`, and `lou_yu_k4_attainability` |
+| `LouYuK4/Main.lean` | 163 | Combined theorems `lou_yu_k4_order_and_bounds`, `lou_yu_k4_order_spectrum`, `lou_yu_k4_minDegree_spectrum`, and `lou_yu_k4_attainability` |
 | `LouYuK4.lean` | 8 | Root library import |
 
 ## How to verify

@@ -28,11 +28,13 @@ open Lean
   let allowed : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
   let required : Array Name := #[
     `LouYuK4.nu_eq_12_upper,
+    `LouYuK4.nu_eq_14_not_eight,
     `LouYuK4.nu_eq_14_upper,
     `LouYuK4.nu_eq_16_upper,
     `LouYuK4.plummer_min_degree,
     `LouYuK4.bipartite_min_4ext_deg_five,
     `LouYuK4.lou_yu_k4_order_and_bounds,
+    `LouYuK4.lou_yu_k4_order_spectrum,
     `LouYuK4.lou_yu_k4_minDegree_spectrum,
     `LouYuK4.lou_yu_k4_attainability
   ]
